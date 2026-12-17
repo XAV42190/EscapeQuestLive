@@ -1,0 +1,3322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EscapeQuest Live — Créateur & Équipes Mobiles</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Fredoka', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          animation: {
+            'float': 'float 3.5s ease-in-out infinite',
+            'pulse-glow': 'pulseGlow 2.2s ease-in-out infinite',
+            'pop-in': 'popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'shake': 'shake 0.38s ease-in-out',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-6px)' },
+            },
+            pulseGlow: {
+              '0%, 100%': { boxShadow: '0 0 0 0 rgba(99, 102, 241, 0.4)' },
+              '50%': { boxShadow: '0 0 24px 6px rgba(99, 102, 241, 0.22)' },
+            },
+            popIn: {
+              '0%': { opacity: 0, transform: 'scale(0.95) translateY(8px)' },
+              '100%': { opacity: 1, transform: 'scale(1) translateY(0)' },
+            },
+            shake: {
+              '0%, 100%': { transform: 'translateX(0)' },
+              '25%': { transform: 'translateX(-6px)' },
+              '75%': { transform: 'translateX(6px)' },
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background: radial-gradient(circle at 15% 15%, #1e1b4b 0%, #090d16 48%, #05070d 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .glass-light {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Firebase SDK (ES Modules) for optional multi-device sync on GitHub Pages -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. BANQUE DE SCÉNARIOS : 5 THÈMES × 5 PARTIES COMPLÈTES = 25 ESCAPE GAMES
+    // =========================================================================
+    const THEMES = {
+      "Noël": {
+        id: "Noël",
+        label: "Noël",
+        emoji: "🎄",
+        badgeClass: "from-rose-500/20 to-emerald-500/20 border-rose-400/30 text-rose-200",
+        accent: "#f43f5e",
+        tagline: "Atelier du Père Noël, cadeaux verrouillés et lutins farceurs"
+      },
+      "Foot": {
+        id: "Foot",
+        label: "Foot",
+        emoji: "⚽",
+        badgeClass: "from-emerald-500/20 to-lime-500/20 border-emerald-400/30 text-emerald-200",
+        accent: "#10b981",
+        tagline: "Vestiaires, finale historique, tactiques et trophée caché"
+      },
+      "Musique": {
+        id: "Musique",
+        label: "Musique",
+        emoji: "🎵",
+        badgeClass: "from-fuchsia-500/20 to-indigo-500/20 border-fuchsia-400/30 text-fuchsia-200",
+        accent: "#d946ef",
+        tagline: "Studio d'enregistrement, fréquences secrètes et notes maudites"
+      },
+      "Sport": {
+        id: "Sport",
+        label: "Sport",
+        emoji: "🏅",
+        badgeClass: "from-amber-500/20 to-orange-500/20 border-amber-400/30 text-amber-200",
+        accent: "#f59e0b",
+        tagline: "Défis olympiques, chronos d'orfèvre et arène verrouillée"
+      },
+      "Culture générale": {
+        id: "Culture générale",
+        label: "Culture générale",
+        emoji: "🧠",
+        badgeClass: "from-cyan-500/20 to-blue-500/20 border-cyan-400/30 text-cyan-200",
+        accent: "#06b6d4",
+        tagline: "Énigmes historiques, sciences, géographie et clés de sagesse"
+      }
+    };
+
+    /**
+     * Chaque scénario possède :
+     * - id, title, intro, finalMessage
+     * - stages : 3 énigmes progressives avec :
+     *   - title, story, question, hint
+     *   - accept : fonction(rawAnswer) => boolean (tolérance casse/accents/espaces)
+     *   - displaySolution : réponse lisible pour l'écran final / récapitulatif
+     */
+    function normalizeText(str) {
+      return String(str || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function matchAny(input, validList) {
+      const norm = normalizeText(input);
+      if (!norm) return false;
+      return validList.some((v) => normalizeText(v) === norm);
+    }
+
+    const SCENARIO_BANK = {
+      "Noël": [
+        {
+          id: "noel-1",
+          title: "Le Traîneau Bloqué de Laponie",
+          intro: "Il est 23h40 ! Le traîneau du Père Noël refuse de démarrer : la boussole magique est verrouillée par 3 énigmes laissées par Barnabé le Lutin.",
+          finalMessage: "Les rennes s'élancent dans le ciel étoilé ! Les cadeaux seront livrés à temps !",
+          stages: [
+            {
+              title: "Énigme 1 — Le Mot de Passe des Rennes",
+              story: "Sur le tableau de bord givré, 8 noms de rennes sont inscrits, mais un seul porte le nez rouge lumineux qui éclaire le brouillard.",
+              question: "Quel est le prénom du célèbre renne au nez rouge ? (Un seul mot)",
+              hint: "Il commence par R et rime avec 'Rudolphe'.",
+              accept: (ans) => matchAny(ans, ["rodolphe", "rudolph", "rudolphe"]),
+              displaySolution: "Rodolphe"
+            },
+            {
+              title: "Énigme 2 — Le Code du Coffre à Sucre d'Orge",
+              story: "Pour débloquer le levier de propulsion, vous devez ouvrir le coffre à friandises. L'indice dit : 'J'ai 24 cases, je compte les jours de décembre jusqu'au réveillon.'",
+              question: "Quel nombre ouvre le cadenas numérique ?",
+              hint: "C'est le nombre de fenêtres d'un calendrier de l'Avent classique.",
+              accept: (ans) => matchAny(ans, ["24", "vingtquatre"]),
+              displaySolution: "24"
+            },
+            {
+              title: "Énigme 3 — L'Étoile Polaire",
+              story: "Dernière serrure ! 'Je brille tout en haut du sapin et je guide les voyageurs vers le Nord.'",
+              question: "Quel objet magique termine l'initialisation du traîneau ?",
+              hint: "Elle brille dans le ciel nocturne et au sommet de l'arbre.",
+              accept: (ans) => matchAny(ans, ["etoile", "une etoile", "l etoile"]),
+              displaySolution: "Étoile"
+            }
+          ]
+        },
+        {
+          id: "noel-2",
+          title: "La Hotte Perdue du Marché de Noël",
+          intro: "Quelqu'un a échangé la hotte des cadeaux contre un sac rempli de chaussettes dépareillées. Retrouvez le chemin vers la vraie hotte avant la fermeture des chalets !",
+          finalMessage: "La hotte dorée est retrouvée sous le grand sapin de la place !",
+          stages: [
+            {
+              title: "Énigme 1 — L'Empreinte de Bottes",
+              story: "Dans la neige fraîche devant la boulangerie, le voleur a laissé un mot : 'Je descends toujours par le haut de la maison, jamais par la porte d'entrée.'",
+              question: "Par où passe le Père Noël pour entrer dans les maisons ?",
+              hint: "Là où s'échappe la fumée du feu de bois.",
+              accept: (ans) => matchAny(ans, ["cheminee", "la cheminee", "par la cheminee"]),
+              displaySolution: "Cheminée"
+            },
+            {
+              title: "Énigme 2 — La Recette du Vin Chaud Épicé",
+              story: "Le marchand de marrons exige un code à 3 chiffres correspondant au nombre de Rois Mages venus voir l'Enfant Jésus.",
+              question: "Combien y a-t-il de Rois Mages ?",
+              hint: "Un chiffre très connu en décembre et janvier (Épiphanie).",
+              accept: (ans) => matchAny(ans, ["3", "trois"]),
+              displaySolution: "3"
+            },
+            {
+              title: "Énigme 3 — L'Anagramme du Givre",
+              story: "Un message secret est gravé sur la cloche : 'N E I G E' mélangé en 'G I E N E'. Remettez les lettres dans le bon ordre.",
+              question: "Quel mot d'hiver se cache derrière ces lettres ?",
+              hint: "Il tombe du ciel quand il fait froid et blanchit les toits.",
+              accept: (ans) => matchAny(ans, ["neige", "la neige"]),
+              displaySolution: "Neige"
+            }
+          ]
+        },
+        {
+          id: "noel-3",
+          title: "Mystère à la Fabrique de Jouets",
+          intro: "Les machines à peluches se sont arrêtées net ! Réactivez la chaîne de fabrication en résolvant les 3 tests de sécurité des lutins.",
+          finalMessage: "Les tapis roulants repartent à plein régime ! Des centaines de jouets sont prêts !",
+          stages: [
+            {
+              title: "Énigme 1 — L'Outil du Menuisier",
+              story: "Pour assembler les chevaux à bascule, il faut l'outil qui plante les pointes métalliques dans le bois.",
+              question: "Quel outil utilise-t-on pour enfoncer un clou ?",
+              hint: "Il possède un manche et une tête métallique.",
+              accept: (ans) => matchAny(ans, ["marteau", "le marteau", "un marteau"]),
+              displaySolution: "Marteau"
+            },
+            {
+              title: "Énigme 2 — Le Compte des Lutins",
+              story: "L'écran affiche : 12 lutins préparent 2 cadeaux chacun. Combien de cadeaux sont emballés au total ?",
+              question: "Entrez le nombre total de cadeaux.",
+              hint: "12 multiplié par 2.",
+              accept: (ans) => matchAny(ans, ["24", "vingtquatre"]),
+              displaySolution: "24"
+            },
+            {
+              title: "Énigme 3 — Le Chant de Minuit",
+              story: "Le carillon attend le nom de la fête chrétienne célébrée le 25 décembre.",
+              question: "Quelle fête célèbre-t-on le 25 décembre ?",
+              hint: "C'est le thème même de votre partie !",
+              accept: (ans) => matchAny(ans, ["noel"]),
+              displaySolution: "Noël"
+            }
+          ]
+        },
+        {
+          id: "noel-4",
+          title: "Le Secret du Bonhomme de Neige",
+          intro: "Un bonhomme de neige géant bloque la porte de la salle du banquet. Il ne s'écartera que si vous complétez son portrait magique.",
+          finalMessage: "Le bonhomme de neige fond de bonheur et libère l'accès au festin !",
+          stages: [
+            {
+              title: "Énigme 1 — Son Nez Orange",
+              story: "Pour lui faire un nez bien droit, les enfants ont planté un légume racine orange dans son visage.",
+              question: "Quel légume forme le nez du bonhomme de neige ?",
+              hint: "Les lapins en raffolent.",
+              accept: (ans) => matchAny(ans, ["carotte", "une carotte", "la carotte"]),
+              displaySolution: "Carotte"
+            },
+            {
+              title: "Énigme 2 — La Température Polaire",
+              story: "L'eau gèle et devient de la glace à partir d'une température précise en degrés Celsius.",
+              question: "À combien de degrés l'eau gèle-t-elle (en chiffres) ?",
+              hint: "C'est zéro degré.",
+              accept: (ans) => matchAny(ans, ["0", "0c", "0degre", "zero", "0degres"]),
+              displaySolution: "0"
+            },
+            {
+              title: "Énigme 3 — L'Écharpe Tricotée",
+              story: "Pour qu'il n'ait pas froid au cou, on lui noue un long tissu autour du cou.",
+              question: "Comment appelle-t-on ce vêtement d'hiver autour du cou ?",
+              hint: "Elle est souvent rayée rouge et blanc.",
+              accept: (ans) => matchAny(ans, ["echarpe", "une echarpe", "l echarpe"]),
+              displaySolution: "Écharpe"
+            }
+          ]
+        },
+        {
+          id: "noel-5",
+          title: "L'Énigme des Clochettes d'Or",
+          intro: "Les 3 clochettes d'or du clocher ont été enfermées dans une boîte à musique. Trouvez les 3 clés pour faire sonner minuit !",
+          finalMessage: "Ding-dong ! Les clochettes d'or résonnent et ouvrent la porte secrète !",
+          stages: [
+            {
+              title: "Énigme 1 — Le Métal Précieux",
+              story: "Les clochettes sont faites du métal jaune le plus précieux et le plus brillant.",
+              question: "De quel métal sont faites ces clochettes ?",
+              hint: "Son symbole chimique est Au.",
+              accept: (ans) => matchAny(ans, ["or", "l or"]),
+              displaySolution: "Or"
+            },
+            {
+              title: "Énigme 2 — L'Heure des Douze Coups",
+              story: "Minuit correspond à quelle heure sur une horloge de 24 heures ?",
+              question: "Répondez en chiffres (ex: 12 ou 0).",
+              hint: "C'est le milieu de la nuit (0h ou 24h).",
+              accept: (ans) => matchAny(ans, ["0", "24", "0h", "24h", "minuit"]),
+              displaySolution: "0h / 24h"
+            },
+            {
+              title: "Énigme 3 — Le Sapin Toujours Vert",
+              story: "Contrairement à beaucoup d'arbres en hiver, il garde ses aiguilles vertes toute l'année.",
+              question: "Quel arbre décore-t-on avec des guirlandes à Noël ?",
+              hint: "C'est un conifère emblématique.",
+              accept: (ans) => matchAny(ans, ["sapin", "un sapin", "le sapin"]),
+              displaySolution: "Sapin"
+            }
+          ]
+        }
+      ],
+
+      "Foot": [
+        {
+          id: "foot-1",
+          title: "Vestiaire Verrouillé Avant la Finale",
+          intro: "L'arbitre siffle dans 5 minutes et la porte du vestiaire est bloquée par un digicode de coach. Résolvez les 3 énigmes tactiques pour entrer sur la pelouse !",
+          finalMessage: "La porte claque ! Vous entrez sur le terrain sous l'ovation du stade !",
+          stages: [
+            {
+              title: "Énigme 1 — Les Joueurs sur le Terrain",
+              story: "Dans une équipe standard de football, combien de joueurs de chaque camp sont alignés sur la pelouse au coup d'envoi ?",
+              question: "Entrez le nombre de joueurs par équipe.",
+              hint: "Un gardien de but + 10 joueurs de champ.",
+              accept: (ans) => matchAny(ans, ["11", "onze"]),
+              displaySolution: "11"
+            },
+            {
+              title: "Énigme 2 — La Ligne Blanche Fatidique",
+              story: "Lorsqu'un joueur est plus proche de la ligne de but adverse que l'avant-dernier défenseur au moment de la passe, l'arbitre lève son drapeau.",
+              question: "Comment s'appelle cette règle célèbre du football ?",
+              hint: "Deux mots : 'hors ...'",
+              accept: (ans) => matchAny(ans, ["horsjeu", "hors jeu"]),
+              displaySolution: "Hors-jeu"
+            },
+            {
+              title: "Énigme 3 — Le Carton Final",
+              story: "Après deux cartons jaunes ou une faute grossière, l'arbitre sort un carton d'une couleur bien précise pour expulser le joueur.",
+              question: "Quelle est la couleur du carton d'expulsion ?",
+              hint: "Comme un feu stop.",
+              accept: (ans) => matchAny(ans, ["rouge", "le rouge"]),
+              displaySolution: "Rouge"
+            }
+          ]
+        },
+        {
+          id: "foot-2",
+          title: "Le Coffre du Ballon d'Or",
+          intro: "Le trophée individuel le plus convoité du football est enfermé dans une vitrine blindée. Déchiffrez les indices laissés par les légendes du ballon rond.",
+          finalMessage: "La vitrine s'ouvre ! Le Ballon d'Or brille sous les projecteurs !",
+          stages: [
+            {
+              title: "Énigme 1 — La Durée Réglementaire",
+              story: "Un match de football professionnel se compose de deux mi-temps de 45 minutes chacune.",
+              question: "Quelle est la durée totale réglementaire en minutes (hors arrêts de jeu) ?",
+              hint: "45 + 45.",
+              accept: (ans) => matchAny(ans, ["90", "quatrevingtdix"]),
+              displaySolution: "90"
+            },
+            {
+              title: "Énigme 2 — Le Tir depuis les 11 Mètres",
+              story: "Lorsqu'une faute est commise dans la surface de réparation, l'équipe attaquante obtient un face-à-face direct avec le gardien.",
+              question: "Quel est le nom de cette sanction ?",
+              hint: "Mot anglais passé dans le langage courant du foot.",
+              accept: (ans) => matchAny(ans, ["penalty", "penalti", "un penalty"]),
+              displaySolution: "Penalty"
+            },
+            {
+              title: "Énigme 3 — Le Triplé",
+              story: "Un attaquant qui marque exactement trois buts dans le même match réalise une performance remarquable.",
+              question: "Comment appelle-t-on le fait de marquer 3 buts dans un match (en français) ?",
+              hint: "Cela vient du nombre trois...",
+              accept: (ans) => matchAny(ans, ["triple", "un triple", "le triple"]),
+              displaySolution: "Triplé"
+            }
+          ]
+        },
+        {
+          id: "foot-3",
+          title: "Panneau d'Affichage Piraté",
+          intro: "Un hacker a pris le contrôle du tableau des scores du stade ! Réparez les paramètres du match pour rétablir l'affichage officiel.",
+          finalMessage: "Le tableau d'affichage est rétabli ! Le public explose de joie !",
+          stages: [
+            {
+              title: "Énigme 1 — Le Gardien Intouchable",
+              story: "Sur le terrain, un seul joueur par équipe a le droit de toucher le ballon avec les mains dans sa surface.",
+              question: "Quel est son poste ?",
+              hint: "Il protège les cages / le but.",
+              accept: (ans) => matchAny(ans, ["gardien", "gardien de but", "goal", "goalkeeper"]),
+              displaySolution: "Gardien de but"
+            },
+            {
+              title: "Énigme 2 — Le Coup de Pied de Coin",
+              story: "Quand le ballon sort derrière la ligne de but touché en dernier par l'équipe qui défend, l'attaque tire depuis l'un des 4 coins.",
+              question: "Comment s'appelle ce coup de pied arrêté ?",
+              hint: "Mot anglais signifiant 'coin'.",
+              accept: (ans) => matchAny(ans, ["corner", "un corner", "le corner"]),
+              displaySolution: "Corner"
+            },
+            {
+              title: "Énigme 3 — Le Capitaine",
+              story: "Le meneur de l'équipe porte un signe distinctif autour du bras pour représenter ses coéquipiers auprès de l'arbitre.",
+              question: "Comment s'appelle ce signe porté au bras ?",
+              hint: "Un 'brassard' de...",
+              accept: (ans) => matchAny(ans, ["brassard", "brassard de capitaine", "le brassard"]),
+              displaySolution: "Brassard"
+            }
+          ]
+        },
+        {
+          id: "foot-4",
+          title: "La Tacticienne de Minuit",
+          intro: "Le carnet tactique de l'entraîneur a été enfermé dans un casier. Prouvez que vous connaissez les bases du jeu pour faire tomber le cadenas.",
+          finalMessage: "Le casier s'ouvre ! Le plan de jeu est prêt pour la victoire !",
+          stages: [
+            {
+              title: "Énigme 1 — La Surface Rectangulaire",
+              story: "Le terrain de football a une forme géométrique précise.",
+              question: "Quelle est la forme géométrique d'un terrain de foot ?",
+              hint: "Quatre côtés, quatre angles droits, mais pas un carré.",
+              accept: (ans) => matchAny(ans, ["rectangle", "un rectangle"]),
+              displaySolution: "Rectangle"
+            },
+            {
+              title: "Énigme 2 — La Tête ou le Pied",
+              story: "Pour marquer un but valable, quelle partie du corps est INTERDITE aux joueurs de champ (hors gardien dans sa zone) ?",
+              question: "Quel membre est interdit ?",
+              hint: "On s'en sert pour applaudir ou attraper.",
+              accept: (ans) => matchAny(ans, ["main", "mains", "bras", "la main", "les mains"]),
+              displaySolution: "Main / Bras"
+            },
+            {
+              title: "Énigme 3 — Le Trophée Mondial",
+              story: "Tous les 4 ans, les meilleures sélections nationales s'affrontent pour soulever le trophée suprême.",
+              question: "Quel est le nom de cette compétition mondiale ?",
+              hint: "Coupe du ...",
+              accept: (ans) => matchAny(ans, ["coupe du monde", "mondial"]),
+              displaySolution: "Coupe du monde"
+            }
+          ]
+        },
+        {
+          id: "foot-5",
+          title: "Séance de Tirs au But Sous Tension",
+          intro: "Égalité parfaite après la prolongation ! Le dispositif de tir au but est bloqué par une énigme de précision.",
+          finalMessage: "Lucarne opposée ! Vous remportez la séance et déverrouillez la sortie !",
+          stages: [
+            {
+              title: "Énigme 1 — Les Montants et la Barre",
+              story: "Le but est composé de deux poteaux verticaux et d'une barre horizontale supérieure.",
+              question: "Combien y a-t-il de poteaux verticaux sur un but de foot ?",
+              hint: "Un à gauche, un à droite.",
+              accept: (ans) => matchAny(ans, ["2", "deux"]),
+              displaySolution: "2"
+            },
+            {
+              title: "Énigme 2 — L'Arbitre Central",
+              story: "Qui est le garant des règles sur le terrain et utilise un sifflet ?",
+              question: "Quel est son rôle ?",
+              hint: "Il porte souvent une tenue différente des deux équipes.",
+              accept: (ans) => matchAny(ans, ["arbitre", "l arbitre"]),
+              displaySolution: "Arbitre"
+            },
+            {
+              title: "Énigme 3 — Le Mot Magique du But",
+              story: "Quand le ballon franchit entièrement la ligne entre les poteaux et sous la barre transversale, le stade crie un mot unique.",
+              question: "Quel mot crie-t-on quand on marque ?",
+              hint: "Trois lettres en français.",
+              accept: (ans) => matchAny(ans, ["but", "goall", "goal"]),
+              displaySolution: "But"
+            }
+          ]
+        }
+      ],
+
+      "Musique": [
+        {
+          id: "musique-1",
+          title: "Le Studio d'Enregistrement Insonorisé",
+          intro: "La porte du studio s'est verrouillée magnétiquement pendant la balance ! Trouvez les 3 clés musicales pour rouvrir la régie.",
+          finalMessage: "Le voyant 'ON AIR' passe au vert et la porte se déverrouille en rythme !",
+          stages: [
+            {
+              title: "Énigme 1 — Les Sept Notes",
+              story: "Do, Ré, Mi, Fa, Sol, La... Quelle est la septième note de la gamme diatonique ?",
+              question: "Écrivez le nom de cette note.",
+              hint: "Elle précède le 'Do' de l'octave suivante.",
+              accept: (ans) => matchAny(ans, ["si"]),
+              displaySolution: "Si"
+            },
+            {
+              title: "Énigme 2 — La Clé de Sol",
+              story: "Sur la portée musicale, la clé de Sol s'enroule autour d'une ligne précise pour indiquer sa hauteur.",
+              question: "Quel est le nom de cette clé musicale très courante ?",
+              hint: "Clé de ...",
+              accept: (ans) => matchAny(ans, ["sol", "cle de sol"]),
+              displaySolution: "Clé de Sol"
+            },
+            {
+              title: "Énigme 3 — Le Clavier Noir et Blanc",
+              story: "Sur un piano classique, les touches sont principalement de deux couleurs.",
+              question: "Quelles sont ces deux couleurs (ex: rouge et bleu) ?",
+              hint: "Noir et ...",
+              accept: (ans) => matchAny(ans, ["noir et blanc", "blanc et noir", "noires et blanches"]),
+              displaySolution: "Noir et blanc"
+            }
+          ]
+        },
+        {
+          id: "musique-2",
+          title: "La Partition Mystérieuse du Maestro",
+          intro: "Le chef d'orchestre a caché la partition finale dans un pupitre codé. Déchiffrez les indices pour lancer le concert !",
+          finalMessage: "L'orchestre joue le final triomphal et la sortie s'ouvre !",
+          stages: [
+            {
+              title: "Énigme 1 — L'Instrument à 6 Cordes",
+              story: "On en joue en grattant ou en pinçant ses cordes sur une caisse de résonance ou un corps électrique.",
+              question: "Quel est cet instrument emblématique du rock et de la chanson ?",
+              hint: "Acoustique, classique ou électrique.",
+              accept: (ans) => matchAny(ans, ["guitare", "une guitare", "la guitare"]),
+              displaySolution: "Guitare"
+            },
+            {
+              title: "Énigme 2 — Le Tempo Régulier",
+              story: "Les musiciens utilisent un petit appareil qui émet un clic régulier pour garder le bon rythme.",
+              question: "Comment s'appelle cet appareil ?",
+              hint: "Son nom commence par M.",
+              accept: (ans) => matchAny(ans, ["metronome", "un metronome", "le metronome"]),
+              displaySolution: "Métronome"
+            },
+            {
+              title: "Énigme 3 — Le Duo à Trois",
+              story: "Un groupe de 3 musiciens porte un nom précis en musique.",
+              question: "Comment appelle-t-on un ensemble de 3 musiciens ?",
+              hint: "Trois lettres/syllabes très proches de 'trois'.",
+              accept: (ans) => matchAny(ans, ["trio", "un trio"]),
+              displaySolution: "Trio"
+            }
+          ]
+        },
+        {
+          id: "musique-3",
+          title: "Fréquence Radio Perdue",
+          intro: "La station pirate émet un signal codé depuis une tour abandonnée. Trouvez les réponses pour capter la fréquence de sortie !",
+          finalMessage: "Signal capté à 100% ! Le verrou électronique cède !",
+          stages: [
+            {
+              title: "Énigme 1 — La Voix la Plus Aiguë",
+              story: "Dans le chant lyrique ou choral, quel registre vocal féminin est le plus aigu ?",
+              question: "Quel est ce registre vocal ?",
+              hint: "Commence par S.",
+              accept: (ans) => matchAny(ans, ["soprano"]),
+              displaySolution: "Soprano"
+            },
+            {
+              title: "Énigme 2 — Les Baguettes",
+              story: "Assis derrière des fûts et des cymbales, le batteur frappe avec deux baguettes.",
+              question: "Quel est l'instrument principal du batteur ?",
+              hint: "Une ...",
+              accept: (ans) => matchAny(ans, ["batterie", "une batterie", "la batterie"]),
+              displaySolution: "Batterie"
+            },
+            {
+              title: "Énigme 3 — Le Silence Noté",
+              story: "En musique, un silence a aussi une valeur et un nom. Comment appelle-t-on le silence qui vaut un temps (comme une noire) ?",
+              question: "Entrez le nom de ce silence musical.",
+              hint: "Mot court de 7 lettres commençant par S ou Z (soupir).",
+              accept: (ans) => matchAny(ans, ["soupir", "un soupir", "silence"]),
+              displaySolution: "Soupir"
+            }
+          ]
+        },
+        {
+          id: "musique-4",
+          title: "Le Coffret Vinyle Collector",
+          intro: "Un disque vinyle rare contient le code d'accès à la loge VIP. Résolvez les 3 énigmes pour faire tourner la platine !",
+          finalMessage: "Le vinyle tourne à 33 tours ! La loge VIP s'ouvre devant vous !",
+          stages: [
+            {
+              title: "Énigme 1 — L'Instrument à Vent et Clés",
+              story: "Souvent en laiton brillant, il est célèbre dans le jazz et porte le nom de son inventeur Adolphe...",
+              question: "Quel est cet instrument ?",
+              hint: "On l'appelle souvent 'saxo'.",
+              accept: (ans) => matchAny(ans, ["saxophone", "saxo", "un saxophone"]),
+              displaySolution: "Saxophone"
+            },
+            {
+              title: "Énigme 2 — L'Octave",
+              story: "Entre un Do et le Do suivant plus aigu, il y a un intervalle musical portant un nom lié au chiffre 8.",
+              question: "Quel est le nom de cet intervalle ?",
+              hint: "Huit en latin / musique : une ...",
+              accept: (ans) => matchAny(ans, ["octave", "une octave"]),
+              displaySolution: "Octave"
+            },
+            {
+              title: "Énigme 3 — Le Refrain",
+              story: "Dans une chanson, c'est la partie mélodique et textuelle qui revient plusieurs fois et reste en tête.",
+              question: "Comment appelle-t-on cette partie répétée ?",
+              hint: "Commence par R.",
+              accept: (ans) => matchAny(ans, ["refrain", "le refrain"]),
+              displaySolution: "Refrain"
+            }
+          ]
+        },
+        {
+          id: "musique-5",
+          title: "La Symphonie des Cloches",
+          intro: "Un carillon géant bloque la sortie du théâtre. Trouvez les 3 mots d'harmonie pour libérer la scène.",
+          finalMessage: "Accord parfait ! Les rideaux s'ouvrent sur votre victoire !",
+          stages: [
+            {
+              title: "Énigme 1 — Le Violoncelle ou le Violon",
+              story: "On joue de cet instrument à cordes frottées à l'aide d'une baguette munie de crins.",
+              question: "Comment s'appelle cette baguette utilisée pour jouer du violon ?",
+              hint: "Un ...",
+              accept: (ans) => matchAny(ans, ["archet", "un archet", "l archet"]),
+              displaySolution: "Archet"
+            },
+            {
+              title: "Énigme 2 — Fortissimo",
+              story: "En musique, le terme italien 'piano' (p) signifie jouer doucement. Que signifie 'forte' (f) ?",
+              question: "Comment doit-on jouer quand il est écrit 'forte' ?",
+              hint: "Le contraire de doucement.",
+              accept: (ans) => matchAny(ans, ["fort"]),
+              displaySolution: "Fort"
+            },
+            {
+              title: "Énigme 3 — L'Hymne National",
+              story: "En France, quel est le titre de l'hymne national chanté lors des grands événements ?",
+              question: "Écrivez le nom de l'hymne français.",
+              hint: "Allons enfants de la patrie...",
+              accept: (ans) => matchAny(ans, ["la marseillaise", "marseillaise"]),
+              displaySolution: "La Marseillaise"
+            }
+          ]
+        }
+      ],
+
+      "Sport": [
+        {
+          id: "sport-1",
+          title: "Le Chronomètre d'Or Olympique",
+          intro: "Le chronomètre officiel de la course est bloqué ! Répondez aux 3 défis sportifs pour arrêter le compteur et ouvrir la sortie du stade.",
+          finalMessage: "Chrono arrêté au millième ! Vous franchissez la ligne d'arrivée en vainqueurs !",
+          stages: [
+            {
+              title: "Énigme 1 — La Distance du Marathon",
+              story: "L'épreuve reine d'endurance sur route mesure un peu plus de 42 kilomètres.",
+              question: "Quelle est la distance officielle d'un marathon en kilomètres (arrondie ou exacte : 42,195) ?",
+              hint: "42 km et 195 mètres (42 ou 42.195).",
+              accept: (ans) => matchAny(ans, ["42", "42.195", "42,195", "42195"]),
+              displaySolution: "42,195 km"
+            },
+            {
+              title: "Énigme 2 — Les Cinq Anneaux",
+              story: "Le drapeau olympique comporte 5 anneaux entrelacés représentant les continents.",
+              question: "Combien d'anneaux figurent sur le drapeau olympique ?",
+              hint: "C'est dans l'énoncé : cinq !",
+              accept: (ans) => matchAny(ans, ["5", "cinq"]),
+              displaySolution: "5"
+            },
+            {
+              title: "Énigme 3 — Le Podium",
+              story: "Sur le podium olympique, quelle médaille récompense la première place ?",
+              question: "Quel métal récompense le vainqueur ?",
+              hint: "La plus précieuse des trois médailles.",
+              accept: (ans) => matchAny(ans, ["or", "medaille d or"]),
+              displaySolution: "Or"
+            }
+          ]
+        },
+        {
+          id: "sport-2",
+          title: "Court de Tennis Verrouillé",
+          intro: "Les grilles du court central se sont refermées après l'entraînement. Décodez le vocabulaire du tennis pour sortir !",
+          finalMessage: "Balle de match convertie ! Les grilles s'ouvrent grand !",
+          stages: [
+            {
+              title: "Énigme 1 — Le Comptage des Points",
+              story: "Au tennis, le premier point marqué dans un jeu correspond à 15, le deuxième à 30... et le troisième à combien ?",
+              question: "Quel score suit 30 dans un jeu de tennis ?",
+              hint: "30 puis ...",
+              accept: (ans) => matchAny(ans, ["40", "quarante"]),
+              displaySolution: "40"
+            },
+            {
+              title: "Énigme 2 — L'Accessoire Indispensable",
+              story: "Avec quoi frappe-t-on la balle jaune au tennis ?",
+              question: "Quel est cet équipement sportif ?",
+              hint: "Elle possède un cordage.",
+              accept: (ans) => matchAny(ans, ["raquette", "une raquette", "la raquette"]),
+              displaySolution: "Raquette"
+            },
+            {
+              title: "Énigme 3 — La Terre Battue",
+              story: "Le célèbre tournoi parisien de Roland-Garros se joue sur une surface ocre très particulière.",
+              question: "Quel est le nom de cette surface ocre ?",
+              hint: "Terre ...",
+              accept: (ans) => matchAny(ans, ["terre battue"]),
+              displaySolution: "Terre battue"
+            }
+          ]
+        },
+        {
+          id: "sport-3",
+          title: "Le Vestiaire du Basketteur",
+          intro: "Un cadenas à combinaison protège les chaussures de match avant le quart de finale. Résolvez les 3 énigmes de basket !",
+          finalMessage: "Swish ! Le panier est validé et le cadenas saute !",
+          stages: [
+            {
+              title: "Énigme 1 — Les Joueurs sur le Parquet",
+              story: "Au basketball, combien de joueurs de chaque équipe évoluent sur le terrain en même temps ?",
+              question: "Entrez le nombre de joueurs sur le terrain par équipe.",
+              hint: "Cinq majeur.",
+              accept: (ans) => matchAny(ans, ["5", "cinq"]),
+              displaySolution: "5"
+            },
+            {
+              title: "Énigme 2 — Le Tir à Trois Points",
+              story: "Un panier marqué depuis l'extérieur de la ligne à 3 points rapporte évidemment 3 points. Combien vaut un panier classique à l'intérieur de cette ligne ?",
+              question: "Combien de points vaut un tir normal ?",
+              hint: "Deux points.",
+              accept: (ans) => matchAny(ans, ["2", "deux"]),
+              displaySolution: "2"
+            },
+            {
+              title: "Énigme 3 — Le Dribble",
+              story: "Pour se déplacer avec le ballon en basket sans faire de marcher, le joueur doit faire rebondir le ballon au sol.",
+              question: "Comment appelle-t-on cette action de faire rebondir le ballon ?",
+              hint: "Un ...",
+              accept: (ans) => matchAny(ans, ["dribble", "le dribble", "dribler"]),
+              displaySolution: "Dribble"
+            }
+          ]
+        },
+        {
+          id: "sport-4",
+          title: "Piscine Olympique en Alerte",
+          intro: "Le bassin d'entraînement est verrouillé pour un test de sécurité aquatique. Trouvez les 3 clés pour ouvrir la sortie !",
+          finalMessage: "Virage parfait ! Vous sortez du bassin avec le meilleur temps !",
+          stages: [
+            {
+              title: "Énigme 1 — La Nage la Plus Rapide",
+              story: "En natation sportive, quel style de nage est généralement le plus rapide et le plus libre ?",
+              question: "Quel est le nom de cette épreuve ?",
+              hint: "Nage ...",
+              accept: (ans) => matchAny(ans, ["nage libre", "crawl", "le crawl"]),
+              displaySolution: "Nage libre / Crawl"
+            },
+            {
+              title: "Énigme 2 — Les Lunettes Anti-Buée",
+              story: "Que porte le nageur sur les yeux pour voir sous l'eau sans irritation du chlore ?",
+              question: "Quel accessoire porte-t-il sur les yeux ?",
+              hint: "Des lunettes de ...",
+              accept: (ans) => matchAny(ans, ["lunettes", "lunettes de natation", "lunettes de piscine"]),
+              displaySolution: "Lunettes de natation"
+            },
+            {
+              title: "Énigme 3 — Le Bonnet de Bain",
+              story: "Il retient les cheveux dans l'eau et améliore la glisse.",
+              question: "Quel accessoire met-on sur la tête avant d'entrer dans l'eau ?",
+              hint: "Un bonnet de ...",
+              accept: (ans) => matchAny(ans, ["bonnet", "bonnet de bain", "bonnet de natation"]),
+              displaySolution: "Bonnet de bain"
+            }
+          ]
+        },
+        {
+          id: "sport-5",
+          title: "Sommet du Peloton Cycliste",
+          intro: "Le col de montagne est fermé par une barrière codée. Franchissez le sommet en résolvant ces 3 énigmes sportives !",
+          finalMessage: "Le maillot jaune est assuré ! La barrière se lève devant vous !",
+          stages: [
+            {
+              title: "Énigme 1 — Le Maillot du Leader",
+              story: "Sur le Tour de France, de quelle couleur est le maillot porté par le leader du classement général ?",
+              question: "Quelle est la couleur de ce maillot mythique ?",
+              hint: "Comme le soleil ou un citron.",
+              accept: (ans) => matchAny(ans, ["jaune", "le jaune"]),
+              displaySolution: "Jaune"
+            },
+            {
+              title: "Énigme 2 — Le Nombre de Roues",
+              story: "Combien de roues possède un vélo de route classique ?",
+              question: "Répondez en chiffres.",
+              hint: "Deux roues.",
+              accept: (ans) => matchAny(ans, ["2", "deux"]),
+              displaySolution: "2"
+            },
+            {
+              title: "Énigme 3 — Le Casque Obligatoire",
+              story: "Pour protéger sa tête en cas de chute à vélo, quel équipement porte le cycliste ?",
+              question: "Quel est cet équipement de protection ?",
+              hint: "Un ...",
+              accept: (ans) => matchAny(ans, ["casque", "un casque", "le casque"]),
+              displaySolution: "Casque"
+            }
+          ]
+        }
+      ],
+
+      "Culture générale": [
+        {
+          id: "cg-1",
+          title: "La Bibliothèque Interdite d'Alexandrie",
+          intro: "Les portes de la grande salle de savoir sont scellées par trois énigmes d'érudits. Prouvez votre culture générale pour libérer votre équipe !",
+          finalMessage: "Les rayonnages s'écartent ! Vous sortez avec le parchemin sacré !",
+          stages: [
+            {
+              title: "Énigme 1 — La Planète Rouge",
+              story: "Dans notre système solaire, quelle planète est surnommée la 'Planète rouge' en raison de l'oxyde de fer à sa surface ?",
+              question: "Quel est le nom de cette planète ?",
+              hint: "C'est aussi le nom du dieu romain de la guerre.",
+              accept: (ans) => matchAny(ans, ["mars"]),
+              displaySolution: "Mars"
+            },
+            {
+              title: "Énigme 2 — La Capitale de la France",
+              story: "Quelle est la capitale de la France, traversée par la Seine ?",
+              question: "Entrez le nom de cette ville.",
+              hint: "La Ville Lumière.",
+              accept: (ans) => matchAny(ans, ["paris"]),
+              displaySolution: "Paris"
+            },
+            {
+              title: "Énigme 3 — L'Océan le Plus Vaste",
+              story: "Quel est le plus grand et le plus profond des océans de la Terre ?",
+              question: "Quel est le nom de cet océan ?",
+              hint: "Son nom évoque la paix / le calme.",
+              accept: (ans) => matchAny(ans, ["pacifique", "l ocean pacifique", "ocean pacifique"]),
+              displaySolution: "Pacifique"
+            }
+          ]
+        },
+        {
+          id: "cg-2",
+          title: "L'Horloge Astronomique de Prague",
+          intro: "Les aiguilles de la grande horloge se sont figées. Résolvez les 3 énigmes pour remettre le temps en marche !",
+          finalMessage: "L'horloge astronomique carillonne et déverrouille la sortie !",
+          stages: [
+            {
+              title: "Énigme 1 — Les Jours d'une Année Bissextile",
+              story: "Une année ordinaire compte 365 jours. Combien de jours compte une année bissextile (avec le 29 février) ?",
+              question: "Entrez le nombre de jours.",
+              hint: "365 + 1.",
+              accept: (ans) => matchAny(ans, ["366", "trois cent soixante six", "troiscentsoixantesix"]),
+              displaySolution: "366"
+            },
+            {
+              title: "Énigme 2 — Le Plus Long Fleuve de France",
+              story: "Quel est le plus long fleuve coulant entièrement en France ?",
+              question: "Quel est le nom de ce fleuve célèbre pour ses châteaux ?",
+              hint: "Commence par L.",
+              accept: (ans) => matchAny(ans, ["loire", "la loire"]),
+              displaySolution: "Loire"
+            },
+            {
+              title: "Énigme 3 — Le Symbole Chimique de l'Eau",
+              story: "L'eau est composée de deux atomes d'hydrogène et d'un atome d'oxygène.",
+              question: "Quelle est la formule chimique de l'eau ?",
+              hint: "H suivi d'un chiffre et de O.",
+              accept: (ans) => matchAny(ans, ["h2o"]),
+              displaySolution: "H2O"
+            }
+          ]
+        },
+        {
+          id: "cg-3",
+          title: "Le Coffre des Sept Merveilles",
+          intro: "Un coffre antique renferme la clé de sortie. Répondez aux 3 questions de culture générale pour le faire s'ouvrir.",
+          finalMessage: "Le coffre s'ouvre dans un nuage de poussière dorée ! Victoire !",
+          stages: [
+            {
+              title: "Énigme 1 — L'Auteur des Misérables",
+              story: "Quel grand écrivain français du XIXe siècle a écrit 'Les Misérables' et 'Notre-Dame de Paris' ?",
+              question: "Donnez son prénom et nom (ou son nom).",
+              hint: "Victor ...",
+              accept: (ans) => matchAny(ans, ["victor hugo", "hugo"]),
+              displaySolution: "Victor Hugo"
+            },
+            {
+              title: "Énigme 2 — Les Couleurs de l'Arc-en-Ciel",
+              story: "Combien de couleurs distingue-t-on traditionnellement dans l'arc-en-ciel ?",
+              question: "Entrez le nombre de couleurs.",
+              hint: "Sept couleurs.",
+              accept: (ans) => matchAny(ans, ["7", "sept"]),
+              displaySolution: "7"
+            },
+            {
+              title: "Énigme 3 — Le Plus Grand Pays du Monde",
+              story: "Quel est le pays le plus vaste du monde par sa superficie ?",
+              question: "Quel est ce pays ?",
+              hint: "Il s'étend sur l'Europe de l'Est et l'Asie du Nord.",
+              accept: (ans) => matchAny(ans, ["russie", "la russie"]),
+              displaySolution: "Russie"
+            }
+          ]
+        },
+        {
+          id: "cg-4",
+          title: "Le Laboratoire des Inventions",
+          intro: "Vous êtes enfermés dans un vieux laboratoire scientifique. Trouvez les 3 réponses pour réactiver la porte de sortie.",
+          finalMessage: "Le circuit se referme et la porte du laboratoire s'ouvre !",
+          stages: [
+            {
+              title: "Énigme 1 — La Gravité",
+              story: "Quel scientifique est célèbre pour avoir formulé la loi de la gravitation universelle (souvent associée à une pomme) ?",
+              question: "Quel est son nom ?",
+              hint: "Isaac ...",
+              accept: (ans) => matchAny(ans, ["newton", "isaac newton"]),
+              displaySolution: "Isaac Newton"
+            },
+            {
+              title: "Énigme 2 — Les Côtés d'un Hexagone",
+              story: "La France est parfois surnommée 'l'Hexagone' en référence à sa forme géométrique.",
+              question: "Combien de côtés possède un hexagone ?",
+              hint: "Six côtés.",
+              accept: (ans) => matchAny(ans, ["6", "six"]),
+              displaySolution: "6"
+            },
+            {
+              title: "Énigme 3 — L'Astre du Jour",
+              story: "Quelle étoile se trouve au centre de notre système solaire ?",
+              question: "Quel est le nom de cette étoile ?",
+              hint: "Elle nous éclaire chaque matin.",
+              accept: (ans) => matchAny(ans, ["soleil", "le soleil"]),
+              displaySolution: "Soleil"
+            }
+          ]
+        },
+        {
+          id: "cg-5",
+          title: "L'Énigme du Musée des Arts",
+          intro: "L'alarme d'une salle d'exposition retentit doucement : la sortie est verrouillée jusqu'à ce que vous résolviez ces 3 énigmes.",
+          finalMessage: "L'alarme s'éteint et les portes de la galerie s'ouvrent !",
+          stages: [
+            {
+              title: "Énigme 1 — La Joconde",
+              story: "Qui a peint le célèbre tableau 'La Joconde' (Mona Lisa) ?",
+              question: "Quel est le nom de ce peintre de la Renaissance ?",
+              hint: "Léonard de ...",
+              accept: (ans) => matchAny(ans, ["leonard de vinci", "de vinci", "vinci", "leonard"]),
+              displaySolution: "Léonard de Vinci"
+            },
+            {
+              title: "Énigme 2 — Les Continents",
+              story: "Combien existe-t-il habituellement de continents sur Terre (selon le modèle à 7 continents) ?",
+              question: "Répondez en chiffres (ex: 7).",
+              hint: "Entre 5 et 7.",
+              accept: (ans) => matchAny(ans, ["7", "6", "sept", "six"]),
+              displaySolution: "7"
+            },
+            {
+              title: "Énigme 3 — Le Sommet de la Terre",
+              story: "Quel est le point culminant de la Terre au-dessus du niveau de la mer ?",
+              question: "Quel est le nom de ce sommet ?",
+              hint: "Mont ...",
+              accept: (ans) => matchAny(ans, ["everest", "mont everest", "l everest"]),
+              displaySolution: "Mont Everest"
+            }
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. EFFETS SONORES LÉGERS (WEB AUDIO API - SANS FICHIER EXTERNE)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq = 520, duration = 0.14, type = "sine", delay = 0) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const startTime = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.08, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+      } catch (_) {}
+    }
+
+    function playSuccessSound() {
+      playTone(523.25, 0.12, "triangle", 0);
+      playTone(659.25, 0.12, "triangle", 0.09);
+      playTone(783.99, 0.22, "triangle", 0.18);
+    }
+
+    function playVictorySound() {
+      playTone(523.25, 0.14, "triangle", 0);
+      playTone(659.25, 0.14, "triangle", 0.12);
+      playTone(783.99, 0.14, "triangle", 0.24);
+      playTone(1046.5, 0.35, "triangle", 0.36);
+    }
+
+    function playErrorSound() {
+      playTone(210, 0.16, "sawtooth", 0);
+      playTone(165, 0.2, "sawtooth", 0.12);
+    }
+
+    // =========================================================================
+    // 3. SYNCHRONISATION TEMPS RÉEL (FIREBASE FIRESTORE + FALLBACK LOCAL/HASH)
+    // =========================================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-github-live";
+
+    let firebaseState = {
+      enabled: false,
+      db: null,
+      auth: null,
+      user: null,
+      statusMessage: "Mode local / lien instantané actif"
+    };
+
+    function getStoredFirebaseConfig() {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        try {
+          return JSON.parse(__firebase_config);
+        } catch (_) {}
+      }
+      const hash = window.location.hash || "";
+      const match = hash.match(/fb=([^&]+)/);
+      if (match) {
+        try {
+          return JSON.parse(decodeURIComponent(match[1]));
+        } catch (_) {}
+      }
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    async function initFirebaseIfConfigured(customConfig = null) {
+      const cfg = customConfig || getStoredFirebaseConfig();
+      if (!cfg || !cfg.apiKey || !cfg.projectId) {
+        firebaseState = {
+          enabled: false,
+          db: null,
+          auth: null,
+          user: null,
+          statusMessage: "Mode local & lien partagé (Firebase optionnel non configuré)"
+        };
+        return false;
+      }
+
+      try {
+        const app = initializeApp(cfg, "escapequest-" + cfg.projectId);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        firebaseState = {
+          enabled: true,
+          db,
+          auth,
+          user: auth.currentUser,
+          statusMessage: "Connecté en temps réel (Cloud activé)"
+        };
+        return true;
+      } catch (err) {
+        console.warn("Firebase init fallback:", err);
+        firebaseState = {
+          enabled: false,
+          db: null,
+          auth: null,
+          user: null,
+          statusMessage: "Mode local actif (vérifiez la config cloud)"
+        };
+        return false;
+      }
+    }
+
+    function getSessionDocRef(sessionId) {
+      if (!firebaseState.enabled || !firebaseState.db || !firebaseState.user) return null;
+      return doc(firebaseState.db, "artifacts", APP_ID, "public", "data", "escape_sessions", sessionId);
+    }
+
+    let unsubscribeSession = null;
+
+    function subscribeToSession(sessionId, onUpdate) {
+      if (unsubscribeSession) {
+        unsubscribeSession();
+        unsubscribeSession = null;
+      }
+      const ref = getSessionDocRef(sessionId);
+      if (!ref) return;
+
+      unsubscribeSession = onSnapshot(
+        ref,
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            onUpdate(data);
+          }
+        },
+        (error) => {
+          console.error("Erreur écoute session:", error);
+        }
+      );
+    }
+
+    async function persistSession(sessionObj) {
+      if (!sessionObj) return;
+      // Encode léger dans l'URL hash si l'utilisateur ouvre le lien sur un autre appareil sans Firebase
+      try {
+        const compact = encodeSessionForUrl(sessionObj);
+        if (compact && compact.length < 14000) {
+          updateUrlHashState(compact);
+        }
+      } catch (_) {}
+
+      const ref = getSessionDocRef(sessionObj.id);
+      if (ref) {
+        try {
+          await setDoc(ref, sessionObj, { merge: false });
+        } catch (err) {
+          console.error("Erreur sauvegarde session:", err);
+        }
+      }
+    }
+
+    function encodeSessionForUrl(sessionObj) {
+      const payload = {
+        id: sessionObj.id,
+        theme: sessionObj.theme,
+        durationMinutes: sessionObj.durationMinutes,
+        teamSize: sessionObj.teamSize,
+        status: sessionObj.status,
+        startedAt: sessionObj.startedAt,
+        endedAt: sessionObj.endedAt,
+        scenarioId: sessionObj.scenarioId,
+        teams: sessionObj.teams.map((t) => ({
+          id: t.id,
+          name: t.name,
+          members: t.members,
+          connected: t.connected,
+          stageIndex: t.stageIndex,
+          solved: t.solved,
+          timedOut: t.timedOut,
+          finishedAt: t.finishedAt,
+          elapsedSeconds: t.elapsedSeconds,
+          hintsUsed: t.hintsUsed
+        }))
+      };
+      const jsonStr = JSON.stringify(payload);
+      const bytes = new TextEncoder().encode(jsonStr);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function decodeSessionFromUrl(b64url) {
+      try {
+        let b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4) b64 += "=";
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        const jsonStr = new TextDecoder().decode(bytes);
+        return JSON.parse(jsonStr);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function updateUrlHashState(encodedSession) {
+      try {
+        const currentHash = window.location.hash || "#";
+        const params = new URLSearchParams(currentHash.replace(/^#/, ""));
+        params.set("session", encodedSession);
+        const newHash = "#" + params.toString();
+        if (window.location.hash !== newHash) {
+          window.history.replaceState(null, "", newHash);
+        }
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 4. ÉTAT GLOBAL DE L'APPLICATION
+    // =========================================================================
+    const TEAM_NAMES = [
+      "Les Évadés de l'Ombre",
+      "Les Cerveaux du Chrono",
+      "Team Enigma",
+      "Les Explorateurs Turbo",
+      "Les Chasseurs de Clés",
+      "La Brigade Mystère",
+      "Les As du Cadenas",
+      "Les Audacieux",
+      "L'Escouade Futée",
+      "Les Maîtres du Puzzle"
+    ];
+
+    const TEAM_AVATARS = ["🦊", "🐺", "🦁", "🦉", "🐉", "🦅", "🐼", "🦄", "⚡", "🔥"];
+
+    let appState = {
+      // Vue active : "creator" (Créateur du jeu) ou "player" (Équipe sur mobile)
+      mode: "creator",
+      // Onglet du créateur : "setup" | "live" | "leaderboard" | "guide"
+      creatorTab: "setup",
+
+      // Paramètres de création de session
+      playerInput: "",
+      players: ["Léa", "Lucas", "Chloé", "Noah", "Inès", "Hugo"],
+      durationMinutes: 15,
+      theme: "Noël",
+      teamSize: 2,
+
+      // Session active
+      session: null,
+
+      // Côté joueur (mobile)
+      selectedTeamId: null,
+      answerInput: "",
+      feedback: null, // { type: "success" | "error" | "hint", text: string }
+      showHint: false,
+
+      // Aperçu mobile intégré dans l'interface créateur pour tester facilement
+      previewTeamId: null,
+
+      // Toast / Bannière de notification non bloquante
+      toast: null,
+
+      // Configuration Firebase optionnelle modal/panneau
+      showFirebasePanel: false,
+      fbConfigDraft: {
+        apiKey: "",
+        authDomain: "",
+        projectId: "",
+        appId: ""
+      },
+
+      // Horloge locale pour le rafraîchissement des chronos chaque seconde
+      nowTick: Date.now()
+    };
+
+    function showToast(message, type = "info") {
+      appState.toast = { message, type, id: Date.now() };
+      render();
+      setTimeout(() => {
+        if (appState.toast && Date.now() - appState.toast.id >= 2900) {
+          appState.toast = null;
+          render();
+        }
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 5. LOGIQUE MÉTIER : ÉQUIPES, SCÉNARIOS ALÉATOIRES, CHRONOS & CLASSEMENT
+    // =========================================================================
+    function pickRandomScenario(themeName) {
+      const list = SCENARIO_BANK[themeName] || SCENARIO_BANK["Culture générale"];
+      const idx = Math.floor(Math.random() * list.length);
+      return list[idx];
+    }
+
+    function getScenarioById(themeName, scenarioId) {
+      const list = SCENARIO_BANK[themeName] || SCENARIO_BANK["Culture générale"];
+      return list.find((s) => s.id === scenarioId) || list[0];
+    }
+
+    function generateRandomTeams(playersList, teamSize) {
+      const cleanPlayers = playersList.map((p) => p.trim()).filter(Boolean);
+      const shuffled = [...cleanPlayers];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      const size = Math.max(1, Math.min(8, Number(teamSize) || 2));
+      const teams = [];
+      let teamIdx = 0;
+
+      for (let i = 0; i < shuffled.length; i += size) {
+        const chunk = shuffled.slice(i, i + size);
+        const name = TEAM_NAMES[teamIdx % TEAM_NAMES.length] + (teamIdx >= TEAM_NAMES.length ? ` ${teamIdx + 1}` : "");
+        const avatar = TEAM_AVATARS[teamIdx % TEAM_AVATARS.length];
+        teams.push({
+          id: "team-" + (teamIdx + 1) + "-" + Math.random().toString(36).slice(2, 6),
+          name,
+          avatar,
+          members: chunk,
+          connected: false,
+          stageIndex: 0,
+          solved: false,
+          timedOut: false,
+          finishedAt: null,
+          elapsedSeconds: null,
+          hintsUsed: 0,
+          lastActivityAt: null
+        });
+        teamIdx++;
+      }
+
+      // Si aucun joueur n'a été saisi, créer 2 équipes par défaut pour faciliter le test
+      if (teams.length === 0) {
+        teams.push(
+          {
+            id: "team-1-demo",
+            name: TEAM_NAMES[0],
+            avatar: TEAM_AVATARS[0],
+            members: ["Joueur 1"],
+            connected: false,
+            stageIndex: 0,
+            solved: false,
+            timedOut: false,
+            finishedAt: null,
+            elapsedSeconds: null,
+            hintsUsed: 0,
+            lastActivityAt: null
+          },
+          {
+            id: "team-2-demo",
+            name: TEAM_NAMES[1],
+            avatar: TEAM_AVATARS[1],
+            members: ["Joueur 2"],
+            connected: false,
+            stageIndex: 0,
+            solved: false,
+            timedOut: false,
+            finishedAt: null,
+            elapsedSeconds: null,
+            hintsUsed: 0,
+            lastActivityAt: null
+          }
+        );
+      }
+
+      return teams;
+    }
+
+    function createDraftSession() {
+      const sessionId = "ESC-" + Math.random().toString(36).substring(2, 7).toUpperCase();
+      const chosenScenario = pickRandomScenario(appState.theme);
+      const teams = generateRandomTeams(appState.players, appState.teamSize);
+
+      const newSession = {
+        id: sessionId,
+        createdAt: Date.now(),
+        theme: appState.theme,
+        scenarioId: chosenScenario.id,
+        durationMinutes: Math.max(1, Math.min(180, Number(appState.durationMinutes) || 15)),
+        teamSize: Math.max(1, Math.min(8, Number(appState.teamSize) || 2)),
+        // Statuts globaux de session : "lobby" | "playing" | "finished"
+        status: "lobby",
+        startedAt: null,
+        endedAt: null,
+        teams
+      };
+
+      appState.session = newSession;
+      appState.creatorTab = "live";
+      appState.previewTeamId = teams[0]?.id || null;
+      if (!appState.selectedTeamId && teams[0]) {
+        appState.selectedTeamId = teams[0].id;
+      }
+
+      persistSession(newSession);
+      subscribeToSession(sessionId, handleRemoteSessionUpdate);
+      playSuccessSound();
+      showToast(`Session ${sessionId} créée ! Scénario tiré : "${chosenScenario.title}"`, "success");
+      render();
+    }
+
+    function reshuffleTeamsInSession() {
+      if (!appState.session) return;
+      const teams = generateRandomTeams(appState.players, appState.teamSize);
+      appState.session = {
+        ...appState.session,
+        teamSize: appState.teamSize,
+        durationMinutes: appState.durationMinutes,
+        theme: appState.theme,
+        scenarioId: pickRandomScenario(appState.theme).id,
+        teams
+      };
+      appState.previewTeamId = teams[0]?.id || null;
+      persistSession(appState.session);
+      playSuccessSound();
+      showToast("Équipes recréées aléatoirement et scénario mis à jour !", "success");
+      render();
+    }
+
+    function startGameSession() {
+      if (!appState.session) return;
+      const now = Date.now();
+      appState.session = {
+        ...appState.session,
+        status: "playing",
+        startedAt: now,
+        endedAt: null,
+        teams: appState.session.teams.map((t) => ({
+          ...t,
+          stageIndex: 0,
+          solved: false,
+          timedOut: false,
+          finishedAt: null,
+          elapsedSeconds: null
+        }))
+      };
+      persistSession(appState.session);
+      playVictorySound();
+      showToast("La partie est lancée ! Le chrono tourne pour toutes les équipes !", "success");
+      render();
+    }
+
+    function endGameSessionNow() {
+      if (!appState.session) return;
+      const now = Date.now();
+      const totalAllowedSec = appState.session.durationMinutes * 60;
+      const elapsedSinceStart = appState.session.startedAt
+        ? Math.min(totalAllowedSec, Math.max(1, Math.round((now - appState.session.startedAt) / 1000)))
+        : 0;
+
+      const updatedTeams = appState.session.teams.map((t) => {
+        if (t.solved) return t;
+        return {
+          ...t,
+          timedOut: true,
+          finishedAt: t.finishedAt || now,
+          elapsedSeconds: t.elapsedSeconds !== null ? t.elapsedSeconds : elapsedSinceStart
+        };
+      });
+
+      appState.session = {
+        ...appState.session,
+        status: "finished",
+        endedAt: now,
+        teams: updatedTeams
+      };
+      appState.creatorTab = "leaderboard";
+      persistSession(appState.session);
+      showToast("Session clôturée ! Voici le classement final des équipes.", "info");
+      render();
+    }
+
+    function resetForNewSession() {
+      appState.session = null;
+      appState.selectedTeamId = null;
+      appState.previewTeamId = null;
+      appState.answerInput = "";
+      appState.feedback = null;
+      appState.showHint = false;
+      appState.creatorTab = "setup";
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (_) {}
+      showToast("Prêt pour une nouvelle session d'Escape Game !", "info");
+      render();
+    }
+
+    function handleRemoteSessionUpdate(remoteData) {
+      if (!remoteData || !remoteData.id) return;
+      appState.session = remoteData;
+      render();
+    }
+
+    /**
+     * Synchronise l'expiration du temps pour une équipe ou toute la session
+     */
+    function syncTimersAndExpiration() {
+      const s = appState.session;
+      if (!s || s.status !== "playing" || !s.startedAt) return;
+
+      const now = Date.now();
+      const limitSec = s.durationMinutes * 60;
+      const elapsedSec = Math.floor((now - s.startedAt) / 1000);
+
+      if (elapsedSec >= limitSec) {
+        let changed = false;
+        const updatedTeams = s.teams.map((t) => {
+          if (!t.solved && !t.timedOut) {
+            changed = true;
+            return {
+              ...t,
+              timedOut: true,
+              finishedAt: s.startedAt + limitSec * 1000,
+              elapsedSeconds: limitSec
+            };
+          }
+          return t;
+        });
+
+        const allDone = updatedTeams.every((t) => t.solved || t.timedOut);
+        if (changed || allDone) {
+          appState.session = {
+            ...s,
+            status: allDone ? "finished" : s.status,
+            endedAt: allDone ? now : s.endedAt,
+            teams: updatedTeams
+          };
+          persistSession(appState.session);
+          playErrorSound();
+        }
+      }
+    }
+
+    function connectTeamToSession(teamId) {
+      if (!appState.session) return;
+      appState.selectedTeamId = teamId;
+      appState.feedback = null;
+      appState.showHint = false;
+      appState.answerInput = "";
+
+      const updatedTeams = appState.session.teams.map((t) =>
+        t.id === teamId ? { ...t, connected: true, lastActivityAt: Date.now() } : t
+      );
+      appState.session = {
+        ...appState.session,
+        teams: updatedTeams
+      };
+      persistSession(appState.session);
+      playSuccessSound();
+      render();
+    }
+
+    function submitTeamAnswer(teamId, rawAnswer) {
+      const s = appState.session;
+      if (!s) return;
+      if (s.status !== "playing") {
+        appState.feedback = {
+          type: "error",
+          text: s.status === "lobby"
+            ? "Patientez : le créateur n'a pas encore lancé le chrono !"
+            : "La session est terminée."
+        };
+        playErrorSound();
+        render();
+        return;
+      }
+
+      syncTimersAndExpiration();
+      const currentSession = appState.session;
+      const team = currentSession.teams.find((t) => t.id === teamId);
+      if (!team) return;
+
+      if (team.solved || team.timedOut) {
+        appState.feedback = {
+          type: "error",
+          text: team.solved
+            ? "Votre équipe a déjà résolu l'escape game !"
+            : "Le temps imparti est écoulé pour votre équipe."
+        };
+        render();
+        return;
+      }
+
+      const scenario = getScenarioById(currentSession.theme, currentSession.scenarioId);
+      const stage = scenario.stages[team.stageIndex];
+      if (!stage) return;
+
+      const isCorrect = stage.accept(rawAnswer);
+      if (!isCorrect) {
+        appState.feedback = {
+          type: "error",
+          text: "Mauvais code ou mauvaise réponse ! Relisez bien l'énigme ou demandez un indice."
+        };
+        playErrorSound();
+        render();
+        return;
+      }
+
+      const nextStageIndex = team.stageIndex + 1;
+      const isFinalEscape = nextStageIndex >= scenario.stages.length;
+      const now = Date.now();
+      const limitSec = currentSession.durationMinutes * 60;
+      const rawElapsed = currentSession.startedAt ? Math.max(1, Math.round((now - currentSession.startedAt) / 1000)) : 1;
+      const finalElapsed = Math.min(limitSec, rawElapsed);
+
+      const updatedTeams = currentSession.teams.map((t) => {
+        if (t.id !== teamId) return t;
+        if (isFinalEscape) {
+          return {
+            ...t,
+            connected: true,
+            stageIndex: scenario.stages.length,
+            solved: true,
+            timedOut: false,
+            finishedAt: now,
+            elapsedSeconds: finalElapsed,
+            lastActivityAt: now
+          };
+        }
+        return {
+          ...t,
+          connected: true,
+          stageIndex: nextStageIndex,
+          lastActivityAt: now
+        };
+      });
+
+      const everyoneFinished = updatedTeams.every((t) => t.solved || t.timedOut);
+
+      appState.session = {
+        ...currentSession,
+        status: everyoneFinished ? "finished" : currentSession.status,
+        endedAt: everyoneFinished ? now : currentSession.endedAt,
+        teams: updatedTeams
+      };
+
+      appState.answerInput = "";
+      appState.showHint = false;
+
+      if (isFinalEscape) {
+        appState.feedback = {
+          type: "success",
+          text: `BRAVO ! Énigme résolue en ${formatDuration(finalElapsed)} ! Chrono arrêté !`
+        };
+        playVictorySound();
+      } else {
+        appState.feedback = {
+          type: "success",
+          text: `Bien joué ! Cadenas déverrouillé, passez à l'énigme ${nextStageIndex + 1}/${scenario.stages.length}.`
+        };
+        playSuccessSound();
+      }
+
+      persistSession(appState.session);
+      render();
+    }
+
+    function useHintForTeam(teamId) {
+      if (!appState.session) return;
+      appState.showHint = true;
+      appState.session = {
+        ...appState.session,
+        teams: appState.session.teams.map((t) =>
+          t.id === teamId ? { ...t, hintsUsed: (t.hintsUsed || 0) + 1 } : t
+        )
+      };
+      persistSession(appState.session);
+      render();
+    }
+
+    /**
+     * Classement des équipes :
+     * 1. Les équipes ayant résolu l'escape game (solved = true) passent en premier, triées par temps croissant (le plus rapide en 1er).
+     * 2. Ensuite, celles qui n'ont pas fini (temps écoulé / en cours), triées par progression (stageIndex décroissant), puis temps écoulé croissant.
+     */
+    function getRankedTeams(session) {
+      if (!session || !Array.isArray(session.teams)) return [];
+      const limitSec = session.durationMinutes * 60;
+      const now = Date.now();
+      const liveElapsed = session.startedAt ? Math.min(limitSec, Math.max(0, Math.floor((now - session.startedAt) / 1000))) : 0;
+
+      const enriched = session.teams.map((t) => {
+        const effectiveElapsed =
+          t.elapsedSeconds !== null && t.elapsedSeconds !== undefined
+            ? t.elapsedSeconds
+            : session.status === "playing"
+            ? liveElapsed
+            : 0;
+        return {
+          ...t,
+          effectiveElapsed
+        };
+      });
+
+      return enriched.sort((a, b) => {
+        if (a.solved && !b.solved) return -1;
+        if (!a.solved && b.solved) return 1;
+        if (a.solved && b.solved) {
+          return (a.effectiveElapsed ?? 999999) - (b.effectiveElapsed ?? 999999);
+        }
+        if (b.stageIndex !== a.stageIndex) {
+          return b.stageIndex - a.stageIndex;
+        }
+        return (a.effectiveElapsed ?? 999999) - (b.effectiveElapsed ?? 999999);
+      });
+    }
+
+    function formatDuration(totalSeconds) {
+      const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+      const mins = Math.floor(sec / 60);
+      const rem = sec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+
+    function getTeamRemainingSeconds(session, team) {
+      if (!session || !session.startedAt) return (session?.durationMinutes || 15) * 60;
+      const limitSec = session.durationMinutes * 60;
+      if (team.solved || team.timedOut) {
+        const used = team.elapsedSeconds ?? limitSec;
+        return Math.max(0, limitSec - used);
+      }
+      const elapsed = Math.floor((Date.now() - session.startedAt) / 1000);
+      return Math.max(0, limitSec - elapsed);
+    }
+
+    // =========================================================================
+    // 6. LIENS DE PARTAGE (WHATSAPP, MAIL, SMS, COPIE)
+    // =========================================================================
+    function buildPlayerShareUrl(teamId = null) {
+      const baseUrl = window.location.origin + window.location.pathname;
+      const params = new URLSearchParams();
+      params.set("mode", "player");
+      if (appState.session) {
+        params.set("sessionId", appState.session.id);
+        const encoded = encodeSessionForUrl(appState.session);
+        if (encoded && encoded.length < 14000) {
+          params.set("session", encoded);
+        }
+      }
+      if (teamId) {
+        params.set("teamId", teamId);
+      }
+      return `${baseUrl}#${params.toString()}`;
+    }
+
+    function getShareMessage(team = null) {
+      const s = appState.session;
+      const url = buildPlayerShareUrl(team ? team.id : null);
+      if (!s) return `Rejoins notre Escape Game en ligne : ${url}`;
+      const themeInfo = THEMES[s.theme] || { emoji: "🔐", label: s.theme };
+      if (team) {
+        return `${themeInfo.emoji} Escape Game "${themeInfo.label}" ! Connecte-toi sur ton téléphone avec l'équipe "${team.name}" (${team.members.join(", ")}) : ${url}`;
+      }
+      return `${themeInfo.emoji} C'est parti pour l'Escape Game "${themeInfo.label}" (${s.durationMinutes} min, code ${s.id}) ! Ouvre le lien sur ton téléphone : ${url}`;
+    }
+
+    function copyToClipboard(text, successMsg = "Lien copié dans le presse-papiers !") {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(successMsg, "success"),
+            () => fallbackCopy(text, successMsg)
+          );
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      } catch (_) {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg, "success");
+      } catch (_) {
+        showToast("Impossible de copier automatiquement, sélectionnez le lien.", "error");
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 7. COMPOSANTS D'INTERFACE (CRÉATEUR, JOUEUR MOBILE, CLASSEMENT, GUIDE)
+    // =========================================================================
+    function renderTopHeader() {
+      const s = appState.session;
+      return `
+        <header class="sticky top-0 z-30 glass-card border-b border-slate-800/80">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-xl shadow-lg shadow-indigo-500/25 animate-float">
+                🔐
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h1 class="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
+                    EscapeQuest <span class="text-indigo-400">Live</span>
+                  </h1>
+                  ${
+                    s
+                      ? `<span class="px-2 py-0.5 text-xs font-mono font-bold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">${s.id}</span>`
+                      : `<span class="hidden sm:inline-block px-2 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">25 Scénarios • GitHub Ready</span>`
+                  }
+                </div>
+                <p class="text-xs text-slate-400 hidden sm:block">
+                  ${firebaseState.statusMessage}
+                </p>
+              </div>
+            </div>
+
+            <!-- Sélecteur de mode Créateur / Joueur Mobile + Son + Cloud -->
+            <div class="flex items-center gap-2">
+              <div class="inline-flex rounded-xl p-1 bg-slate-900/90 border border-slate-700/80">
+                <button
+                  type="button"
+                  data-action="switch-mode"
+                  data-mode="creator"
+                  class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    appState.mode === "creator"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-300 hover:text-white"
+                  }"
+                >
+                  🎛️ Créateur
+                </button>
+                <button
+                  type="button"
+                  data-action="switch-mode"
+                  data-mode="player"
+                  class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    appState.mode === "player"
+                      ? "bg-emerald-600 text-white shadow"
+                      : "text-slate-300 hover:text-white"
+                  }"
+                >
+                  📱 Équipe (Mobile)
+                </button>
+              </div>
+
+              <button
+                type="button"
+                data-action="toggle-sound"
+                title="${soundEnabled ? "Couper le son" : "Activer le son"}"
+                class="p-2.5 rounded-xl glass-light hover:bg-slate-700/60 text-slate-200 transition"
+              >
+                ${soundEnabled ? "🔊" : "🔇"}
+              </button>
+
+              <button
+                type="button"
+                data-action="toggle-firebase-panel"
+                title="Configuration Cloud temps réel (optionnel)"
+                class="px-3 py-2 rounded-xl glass-light hover:bg-slate-700/60 text-xs font-semibold text-slate-200 transition hidden md:inline-flex items-center gap-1.5"
+              >
+                <span>☁️</span>
+                <span>${firebaseState.enabled ? "Cloud ON" : "Cloud"}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderToastAndFirebasePanel() {
+      const toastHtml = appState.toast
+        ? `
+          <div class="fixed bottom-5 right-5 z-50 max-w-sm animate-pop-in">
+            <div class="px-4 py-3 rounded-2xl shadow-2xl border backdrop-blur-xl flex items-center gap-3 text-sm font-medium ${
+              appState.toast.type === "success"
+                ? "bg-emerald-950/90 border-emerald-500/40 text-emerald-100"
+                : appState.toast.type === "error"
+                ? "bg-rose-950/90 border-rose-500/40 text-rose-100"
+                : "bg-slate-900/95 border-indigo-400/40 text-slate-100"
+            }">
+              <span>${appState.toast.type === "success" ? "✅" : appState.toast.type === "error" ? "⚠️" : "✨"}</span>
+              <span>${escapeHtml(appState.toast.message)}</span>
+            </div>
+          </div>
+        `
+        : "";
+
+      const fbPanelHtml = appState.showFirebasePanel
+        ? `
+          <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4">
+            <div class="glass-card rounded-2xl p-5 border border-indigo-400/30 animate-pop-in">
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <div>
+                  <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
+                    <span>☁️</span> Synchronisation Multi-Appareils (Optionnelle pour GitHub Pages)
+                  </h3>
+                  <p class="text-xs text-slate-300 mt-1">
+                    Sans configuration externe, les liens intègrent l'état de session et fonctionnent immédiatement. Pour une synchronisation en direct entre plusieurs téléphones et votre écran à distance sur GitHub Pages, renseignez votre configuration Firebase Firestore :
+                  </p>
+                </div>
+                <button type="button" data-action="toggle-firebase-panel" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+                <input
+                  type="text"
+                  data-fb-field="apiKey"
+                  value="${escapeAttr(appState.fbConfigDraft.apiKey)}"
+                  placeholder="apiKey (ex: AIzaSy...)"
+                  class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="text"
+                  data-fb-field="authDomain"
+                  value="${escapeAttr(appState.fbConfigDraft.authDomain)}"
+                  placeholder="authDomain (ex: mon-app.firebaseapp.com)"
+                  class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="text"
+                  data-fb-field="projectId"
+                  value="${escapeAttr(appState.fbConfigDraft.projectId)}"
+                  placeholder="projectId (ex: escape-live)"
+                  class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="text"
+                  data-fb-field="appId"
+                  value="${escapeAttr(appState.fbConfigDraft.appId)}"
+                  placeholder="appId (ex: 1:123456:web:...)"
+                  class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs text-slate-400">État actuel : ${escapeHtml(firebaseState.statusMessage)}</span>
+                <button
+                  type="button"
+                  data-action="apply-firebase-config"
+                  class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                >
+                  Activer la synchro Cloud
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+        : "";
+
+      return fbPanelHtml + toastHtml;
+    }
+
+    function renderCreatorNavTabs() {
+      const hasSession = Boolean(appState.session);
+      const tabs = [
+        { id: "setup", label: "1. Préparation & Équipes", badge: `${appState.players.length} joueurs` },
+        {
+          id: "live",
+          label: "2. Partage & Direct",
+          badge: hasSession ? appState.session.status.toUpperCase() : "À créer",
+          disabled: !hasSession
+        },
+        {
+          id: "leaderboard",
+          label: "3. Classement",
+          badge: hasSession ? `${appState.session.teams.length} équipes` : null,
+          disabled: !hasSession
+        },
+        { id: "guide", label: "4. 25 Scénarios & GitHub", badge: "5×5" }
+      ];
+
+      return `
+        <div class="flex flex-wrap gap-2 mb-6">
+          ${tabs
+            .map((tab) => {
+              const active = appState.creatorTab === tab.id;
+              return `
+                <button
+                  type="button"
+                  ${tab.disabled ? "disabled" : ""}
+                  data-action="creator-tab"
+                  data-tab="${tab.id}"
+                  class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition border ${
+                    tab.disabled
+                      ? "opacity-40 cursor-not-allowed bg-slate-900/50 border-slate-800 text-slate-500"
+                      : active
+                      ? "bg-indigo-600 border-indigo-400/50 text-white shadow-lg shadow-indigo-600/25"
+                      : "glass-light border-slate-700/70 text-slate-300 hover:text-white hover:bg-slate-800/70"
+                  }"
+                >
+                  <span>${tab.label}</span>
+                  ${
+                    tab.badge
+                      ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono ${
+                          active ? "bg-white/20 text-white" : "bg-slate-900/80 text-slate-300"
+                        }">${escapeHtml(tab.badge)}</span>`
+                      : ""
+                  }
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+
+    function renderCreatorSetup() {
+      const previewTeams = generateRandomTeams(appState.players, appState.teamSize);
+      const themeObj = THEMES[appState.theme] || THEMES["Noël"];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Colonne gauche : Joueurs, Durée, Thème, Taille d'équipe -->
+          <div class="lg:col-span-7 space-y-6">
+            <!-- Carte Joueurs -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">👥 Joueurs participants</h2>
+                  <p class="text-xs sm:text-sm text-slate-400">Ajoutez un prénom ou plusieurs noms séparés par des virgules ou retours à la ligne.</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                  ${appState.players.length} joueur(s)
+                </span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+                <input
+                  type="text"
+                  id="playerNameInput"
+                  value="${escapeAttr(appState.playerInput)}"
+                  placeholder="Ex: Camille, Théo, Sarah ou un prénom..."
+                  class="flex-1 px-4 py-3 rounded-2xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  data-action="add-players"
+                  class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white text-sm font-semibold transition shadow-lg shadow-indigo-600/20 whitespace-nowrap"
+                >
+                  + Ajouter
+                </button>
+              </div>
+
+              <!-- Liste des joueurs sous forme de puces -->
+              <div class="flex flex-wrap gap-2 min-h-[52px] p-3 rounded-2xl bg-slate-950/50 border border-slate-800/90">
+                ${
+                  appState.players.length === 0
+                    ? `<span class="text-xs text-slate-500 italic">Aucun joueur ajouté pour l'instant.</span>`
+                    : appState.players
+                        .map(
+                          (name, idx) => `
+                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs sm:text-sm text-slate-100 font-medium animate-pop-in">
+                              <span>${escapeHtml(name)}</span>
+                              <button
+                                type="button"
+                                data-action="remove-player"
+                                data-index="${idx}"
+                                title="Retirer ${escapeAttr(name)}"
+                                class="text-slate-400 hover:text-rose-400 font-bold leading-none"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          `
+                        )
+                        .join("")
+                }
+              </div>
+
+              ${
+                appState.players.length > 0
+                  ? `
+                    <div class="mt-3 flex justify-end">
+                      <button
+                        type="button"
+                        data-action="clear-players"
+                        class="text-xs text-rose-300/80 hover:text-rose-300 underline"
+                      >
+                        Vider la liste des joueurs
+                      </button>
+                    </div>
+                  `
+                  : ""
+              }
+            </div>
+
+            <!-- Carte Réglage du temps & Nombre de personnes par équipe -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <!-- Temps de jeu -->
+              <div>
+                <label class="block font-display text-base font-bold text-white mb-1">⏱️ Temps de jeu (minutes)</label>
+                <p class="text-xs text-slate-400 mb-3">Fin automatique de session à l'expiration du chrono.</p>
+
+                <div class="flex items-center gap-2 mb-3">
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    data-setting="durationMinutes"
+                    value="${appState.durationMinutes}"
+                    class="w-24 px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 font-mono text-base font-bold text-white text-center focus:outline-none focus:border-indigo-500"
+                  />
+                  <span class="text-sm text-slate-300 font-medium">minutes</span>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                  ${[5, 10, 15, 20, 30, 45]
+                    .map(
+                      (min) => `
+                        <button
+                          type="button"
+                          data-action="set-duration"
+                          data-minutes="${min}"
+                          class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition ${
+                            Number(appState.durationMinutes) === min
+                              ? "bg-indigo-600 border-indigo-400 text-white"
+                              : "bg-slate-900/80 border-slate-700 text-slate-300 hover:border-slate-500"
+                          }"
+                        >
+                          ${min}m
+                        </button>
+                      `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <!-- Nombre de personnes par équipe -->
+              <div>
+                <label class="block font-display text-base font-bold text-white mb-1">🛡️ Joueurs par équipe</label>
+                <p class="text-xs text-slate-400 mb-3">Répartition aléatoire automatique des joueurs.</p>
+
+                <div class="grid grid-cols-4 gap-2">
+                  ${[1, 2, 3, 4, 5, 6, 7, 8]
+                    .map(
+                      (size) => `
+                        <button
+                          type="button"
+                          data-action="set-team-size"
+                          data-size="${size}"
+                          class="py-2 rounded-xl text-sm font-mono font-bold border transition ${
+                            Number(appState.teamSize) === size
+                              ? "bg-emerald-600 border-emerald-400 text-white shadow"
+                              : "bg-slate-900/80 border-slate-700 text-slate-300 hover:border-slate-500"
+                          }"
+                        >
+                          ${size}
+                        </button>
+                      `
+                    )
+                    .join("")}
+                </div>
+              </div>
+            </div>
+
+            <!-- Carte Choix du thème (5 thèmes obligatoires) -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">🎭 Thème de l'Escape Game</h2>
+                  <p class="text-xs sm:text-sm text-slate-400">
+                    5 parties différentes par thème : l'une d'elles est tirée au sort au lancement de la session !
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                ${Object.values(THEMES)
+                  .map((t) => {
+                    const selected = appState.theme === t.id;
+                    return `
+                      <button
+                        type="button"
+                        data-action="select-theme"
+                        data-theme="${escapeAttr(t.id)}"
+                        class="text-left p-4 rounded-2xl border transition flex flex-col justify-between gap-2 ${
+                          selected
+                            ? `bg-gradient-to-br ${t.badgeClass} ring-2 ring-indigo-400/70 shadow-lg`
+                            : "glass-light border-slate-700/70 hover:border-slate-500/80"
+                        }"
+                      >
+                        <div class="flex items-center justify-between">
+                          <span class="text-2xl">${t.emoji}</span>
+                          ${
+                            selected
+                              ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/15 text-white">Sélectionné</span>`
+                              : `<span class="text-[11px] font-mono text-slate-400">5 scénarios</span>`
+                          }
+                        </div>
+                        <div>
+                          <div class="font-display font-bold text-base text-white">${escapeHtml(t.label)}</div>
+                          <div class="text-xs text-slate-300/80 mt-0.5 leading-relaxed">${escapeHtml(t.tagline)}</div>
+                        </div>
+                      </button>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          </div>
+
+          <!-- Colonne droite : Aperçu des équipes aléatoires & Lancement de création -->
+          <div class="lg:col-span-5">
+            <div class="glass-card rounded-3xl p-5 sm:p-6 sticky top-20 space-y-5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">🎲 Aperçu des équipes</h2>
+                  <p class="text-xs text-slate-400">
+                    Thème <strong class="text-white">${themeObj.emoji} ${escapeHtml(themeObj.label)}</strong> • <strong class="text-white">${appState.durationMinutes} min</strong>
+                  </p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                  ${previewTeams.length} équipe(s)
+                </span>
+              </div>
+
+              <div class="space-y-2.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
+                ${previewTeams
+                  .map(
+                    (team, i) => `
+                      <div class="p-3.5 rounded-2xl bg-slate-900/75 border border-slate-800 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                          <span class="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-lg shrink-0">
+                            ${team.avatar}
+                          </span>
+                          <div class="min-w-0">
+                            <div class="font-semibold text-sm text-white truncate">
+                              ${escapeHtml(team.name)} <span class="text-xs text-slate-400 font-normal">(#${i + 1})</span>
+                            </div>
+                            <div class="text-xs text-slate-300 truncate">
+                              ${team.members.map(escapeHtml).join(" • ")}
+                            </div>
+                          </div>
+                        </div>
+                        <span class="text-xs font-mono px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">
+                          ${team.members.length}p
+                        </span>
+                      </div>
+                    `
+                  )
+                  .join("")}
+              </div>
+
+              <div class="pt-2 space-y-3">
+                <button
+                  type="button"
+                  data-action="create-session"
+                  class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-display font-bold text-base shadow-xl shadow-indigo-600/30 transition transform active:scale-[0.99] animate-pulse-glow"
+                >
+                  🚀 Lancer la création des équipes & session
+                </button>
+
+                ${
+                  appState.session
+                    ? `
+                      <button
+                        type="button"
+                        data-action="go-live-tab"
+                        class="w-full py-2.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700"
+                      >
+                        Voir la session active (${escapeHtml(appState.session.id)}) →
+                      </button>
+                    `
+                    : ""
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCreatorLive() {
+      const s = appState.session;
+      if (!s) return renderCreatorSetup();
+
+      const scenario = getScenarioById(s.theme, s.scenarioId);
+      const themeObj = THEMES[s.theme] || THEMES["Noël"];
+      const shareUrl = buildPlayerShareUrl(null);
+      const shareText = getShareMessage(null);
+      const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+      const mailHref = `mailto:?subject=${encodeURIComponent(`Escape Game ${themeObj.label} — Session ${s.id}`)}&body=${encodeURIComponent(shareText)}`;
+      const smsHref = `sms:?body=${encodeURIComponent(shareText)}`;
+
+      const connectedCount = s.teams.filter((t) => t.connected).length;
+      const limitSec = s.durationMinutes * 60;
+      const elapsedGlobalSec = s.startedAt
+        ? Math.min(limitSec, Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000)))
+        : 0;
+      const remainingGlobalSec = Math.max(0, limitSec - elapsedGlobalSec);
+
+      const previewTeam = s.teams.find((t) => t.id === appState.previewTeamId) || s.teams[0];
+
+      return `
+        <div class="space-y-6">
+          <!-- Bandeau de contrôle principal du Créateur -->
+          <div class="glass-card rounded-3xl p-5 sm:p-6 border border-indigo-400/25">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r ${themeObj.badgeClass} border">
+                    ${themeObj.emoji} ${escapeHtml(themeObj.label)}
+                  </span>
+                  <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                    Scénario : ${escapeHtml(scenario.title)}
+                  </span>
+                  <span class="px-3 py-1 rounded-full text-xs font-bold ${
+                    s.status === "playing"
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                      : s.status === "finished"
+                      ? "bg-amber-500/20 text-amber-300 border border-amber-400/40"
+                      : "bg-indigo-500/20 text-indigo-300 border border-indigo-400/40"
+                  }">
+                    ${
+                      s.status === "playing"
+                        ? "🟢 EN JEU — CHRONO ACTIF"
+                        : s.status === "finished"
+                        ? "🏁 SESSION TERMINÉE"
+                        : "🟡 SALLE D'ATTENTE"
+                    }
+                  </span>
+                </div>
+
+                <h2 class="font-display text-xl sm:text-2xl font-bold text-white">
+                  Pilotage de la session <span class="font-mono text-indigo-400">${escapeHtml(s.id)}</span>
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-400">
+                  Équipes connectées : <strong class="text-white">${connectedCount} / ${s.teams.length}</strong> • Durée réglée : <strong class="text-white">${s.durationMinutes} min</strong>
+                </p>
+              </div>
+
+              <!-- Chrono & Actions du Créateur -->
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="px-4 py-2.5 rounded-2xl bg-slate-950/90 border border-slate-700 text-center min-w-[130px]">
+                  <div class="text-[11px] uppercase tracking-wider text-slate-400">
+                    ${s.status === "playing" ? "Temps restant" : "Durée prévue"}
+                  </div>
+                  <div class="font-mono text-xl font-bold ${
+                    s.status === "playing" && remainingGlobalSec <= 60 ? "text-rose-400 animate-pulse" : "text-emerald-300"
+                  }">
+                    ${s.status === "playing" ? formatDuration(remainingGlobalSec) : formatDuration(limitSec)}
+                  </div>
+                </div>
+
+                ${
+                  s.status === "lobby"
+                    ? `
+                      <button
+                        type="button"
+                        data-action="reshuffle-teams"
+                        class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold border border-slate-600 transition"
+                      >
+                        🎲 Nouveau tirage
+                      </button>
+                      <button
+                        type="button"
+                        data-action="start-game"
+                        class="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-display font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/25 transition transform active:scale-[0.99]"
+                      >
+                        ▶️ Lancer le début du jeu
+                      </button>
+                    `
+                    : s.status === "playing"
+                    ? `
+                      <button
+                        type="button"
+                        data-action="end-session"
+                        class="px-5 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-sm sm:text-base shadow-lg shadow-rose-600/25 transition"
+                      >
+                        ⏹️ Clôturer & Voir le classement
+                      </button>
+                    `
+                    : `
+                      <button
+                        type="button"
+                        data-action="creator-tab"
+                        data-tab="leaderboard"
+                        class="px-5 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm sm:text-base transition"
+                      >
+                        🏆 Afficher le classement
+                      </button>
+                      <button
+                        type="button"
+                        data-action="new-session"
+                        class="px-4 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-sm sm:text-base transition"
+                      >
+                        🔄 Nouvelle session
+                      </button>
+                    `
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Partage du lien de session (WhatsApp, Mail, SMS, Copie) -->
+          <div class="glass-card rounded-3xl p-5 sm:p-6">
+            <h3 class="font-display text-lg font-bold text-white mb-1">📤 Envoyer le lien aux équipes (Téléphone mobile)</h3>
+            <p class="text-xs sm:text-sm text-slate-400 mb-4">
+              Chaque équipe ouvre le lien sur son smartphone pour rejoindre sa team, attendre votre top départ, puis résoudre l'escape game.
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+              <input
+                type="text"
+                readonly
+                value="${escapeAttr(shareUrl)}"
+                class="flex-1 px-4 py-3 rounded-2xl bg-slate-950/90 border border-slate-700 font-mono text-xs text-slate-200 focus:outline-none"
+              />
+              <button
+                type="button"
+                data-action="copy-session-link"
+                class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition whitespace-nowrap"
+              >
+                📋 Copier le lien
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <a
+                href="${whatsappHref}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="py-3 px-4 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 font-semibold text-sm flex items-center justify-center gap-2 transition"
+              >
+                <span>💬</span>
+                <span>Envoyer par WhatsApp</span>
+              </a>
+              <a
+                href="${mailHref}"
+                class="py-3 px-4 rounded-2xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-200 font-semibold text-sm flex items-center justify-center gap-2 transition"
+              >
+                <span>✉️</span>
+                <span>Envoyer par Mail</span>
+              </a>
+              <a
+                href="${smsHref}"
+                class="py-3 px-4 rounded-2xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-violet-200 font-semibold text-sm flex items-center justify-center gap-2 transition"
+              >
+                <span>📱</span>
+                <span>Envoyer par SMS</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Suivi en temps réel des équipes + Simulateur Mobile intégré -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <h3 class="font-display text-lg font-bold text-white">📡 État des équipes en direct</h3>
+                <span class="text-xs text-slate-400">Cliquez sur "Ouvrir mobile" pour tester</span>
+              </div>
+
+              <div class="space-y-3">
+                ${s.teams
+                  .map((team, idx) => {
+                    const remSec = getTeamRemainingSeconds(s, team);
+                    const totalStages = scenario.stages.length;
+                    const progressPct = Math.round((team.stageIndex / totalStages) * 100);
+                    const teamShareUrl = buildPlayerShareUrl(team.id);
+
+                    let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">En attente</span>`;
+                    if (team.solved) {
+                      statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">🏆 Résolu (${formatDuration(team.elapsedSeconds)})</span>`;
+                    } else if (team.timedOut) {
+                      statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30">⌛ Temps écoulé</span>`;
+                    } else if (s.status === "playing") {
+                      statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-mono">⏱️ ${formatDuration(remSec)}</span>`;
+                    }
+
+                    return `
+                      <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex items-center gap-3">
+                            <span class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-xl">
+                              ${team.avatar}
+                            </span>
+                            <div>
+                              <div class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                                <span>${escapeHtml(team.name)}</span>
+                                <span class="text-[11px] px-2 py-0.5 rounded-full ${
+                                  team.connected
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : "bg-slate-800 text-slate-400"
+                                }">
+                                  ${team.connected ? "● Connectée" : "○ Hors ligne"}
+                                </span>
+                              </div>
+                              <div class="text-xs text-slate-400">
+                                Joueurs : ${team.members.map(escapeHtml).join(", ")}
+                              </div>
+                            </div>
+                          </div>
+                          ${statusBadge}
+                        </div>
+
+                        <!-- Barre de progression des énigmes -->
+                        <div>
+                          <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                            <span>Progression : Énigme ${Math.min(team.stageIndex + 1, totalStages)} / ${totalStages}</span>
+                            <span>${team.solved ? "100% complété" : `${progressPct}%`}</span>
+                          </div>
+                          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                            <div
+                              class="h-full rounded-full transition-all duration-500 ${
+                                team.solved
+                                  ? "bg-emerald-400 w-full"
+                                  : team.timedOut
+                                  ? "bg-rose-500"
+                                  : "bg-indigo-500"
+                              }"
+                              style="width: ${team.solved ? 100 : progressPct}%"
+                            ></div>
+                          </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div class="text-xs text-slate-400">
+                            ${
+                              team.elapsedSeconds !== null && team.elapsedSeconds !== undefined
+                                ? `Temps enregistré : <strong class="text-slate-200 font-mono">${formatDuration(team.elapsedSeconds)}</strong>`
+                                : "Chrono en attente ou en cours"
+                            }
+                          </div>
+                          <div class="flex items-center gap-2">
+                            <button
+                              type="button"
+                              data-action="copy-team-link"
+                              data-team-id="${escapeAttr(team.id)}"
+                              data-url="${escapeAttr(teamShareUrl)}"
+                              class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition"
+                            >
+                              🔗 Lien team #${idx + 1}
+                            </button>
+                            <button
+                              type="button"
+                              data-action="open-team-mobile"
+                              data-team-id="${escapeAttr(team.id)}"
+                              class="px-3 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 text-xs font-semibold transition"
+                            >
+                              📱 Ouvrir mobile
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+
+            <!-- Aperçu Rapide Écran Smartphone d'une Équipe -->
+            <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-display text-lg font-bold text-white">📱 Aperçu Mobile Équipe</h3>
+                <select
+                  data-action="change-preview-team"
+                  class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none"
+                >
+                  ${s.teams
+                    .map(
+                      (t) =>
+                        `<option value="${escapeAttr(t.id)}" ${previewTeam && previewTeam.id === t.id ? "selected" : ""}>${escapeHtml(t.name)}</option>`
+                    )
+                    .join("")}
+                </select>
+              </div>
+              ${previewTeam ? renderMobileTeamCard(s, previewTeam, true) : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCreatorLeaderboard() {
+      const s = appState.session;
+      if (!s) return renderCreatorSetup();
+
+      const ranked = getRankedTeams(s);
+      const themeObj = THEMES[s.theme] || THEMES["Noël"];
+      const scenario = getScenarioById(s.theme, s.scenarioId);
+      const first = ranked[0];
+      const second = ranked[1];
+      const third = ranked[2];
+
+      return `
+        <div class="space-y-6">
+          <!-- En-tête Classement -->
+          <div class="glass-card rounded-3xl p-6 text-center border border-amber-400/25">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30 mb-2">
+              <span>🏆</span>
+              <span>CLASSEMENT OFFICIEL • ${themeObj.emoji} ${escapeHtml(themeObj.label)}</span>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">
+              Tableau d'Honneur — ${escapeHtml(scenario.title)}
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+              Les équipes ayant résolu l'escape game sont classées par rapidité ; les autres par énigmes résolues.
+            </p>
+
+            <div class="mt-5 flex flex-wrap justify-center gap-3">
+              ${
+                s.status === "playing"
+                  ? `
+                    <button
+                      type="button"
+                      data-action="end-session"
+                      class="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition"
+                    >
+                      ⏹️ Clôturer la session maintenant
+                    </button>
+                  `
+                  : ""
+              }
+              <button
+                type="button"
+                data-action="new-session"
+                class="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-display font-bold text-sm sm:text-base shadow-lg shadow-indigo-600/25 transition"
+              >
+                🔄 Créer une nouvelle session
+              </button>
+            </div>
+          </div>
+
+          <!-- Podium Top 3 -->
+          ${
+            ranked.length > 0
+              ? `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                  <!-- 2ème place -->
+                  ${
+                    second
+                      ? renderPodiumCard(second, 2, "🥈", "from-slate-400/20 to-slate-600/10 border-slate-400/30", "md:order-1")
+                      : `<div class="hidden md:block md:order-1"></div>`
+                  }
+                  <!-- 1ère place -->
+                  ${
+                    first
+                      ? renderPodiumCard(first, 1, "🥇", "from-amber-400/25 via-yellow-500/15 to-orange-500/10 border-amber-400/50 ring-2 ring-amber-400/30", "md:order-2 md:-translate-y-3")
+                      : ""
+                  }
+                  <!-- 3ème place -->
+                  ${
+                    third
+                      ? renderPodiumCard(third, 3, "🥉", "from-orange-500/20 to-amber-700/10 border-orange-400/30", "md:order-3")
+                      : `<div class="hidden md:block md:order-3"></div>`
+                  }
+                </div>
+              `
+              : ""
+          }
+
+          <!-- Liste complète détaillée -->
+          <div class="glass-card rounded-3xl p-5 sm:p-6">
+            <h3 class="font-display text-lg font-bold text-white mb-4">📊 Détail des temps et progressions</h3>
+            <div class="space-y-3">
+              ${ranked
+                .map((team, idx) => {
+                  const rankNum = idx + 1;
+                  const medal = rankNum === 1 ? "🥇" : rankNum === 2 ? "🥈" : rankNum === 3 ? "🥉" : `#${rankNum}`;
+                  return `
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border ${
+                      rankNum === 1 ? "border-amber-400/40" : "border-slate-800"
+                    } flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="flex items-center gap-3.5">
+                        <span class="w-10 h-10 rounded-2xl bg-slate-800 flex items-center justify-center font-display font-bold text-base">
+                          ${medal}
+                        </span>
+                        <div>
+                          <div class="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                            <span>${team.avatar} ${escapeHtml(team.name)}</span>
+                          </div>
+                          <div class="text-xs text-slate-400">
+                            ${team.members.map(escapeHtml).join(" • ")}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs sm:text-sm">
+                        <div>
+                          <span class="text-slate-400">Énigmes : </span>
+                          <strong class="font-mono text-white">${team.stageIndex} / ${scenario.stages.length}</strong>
+                        </div>
+                        <div>
+                          <span class="text-slate-400">Temps : </span>
+                          <strong class="font-mono text-emerald-300">${formatDuration(team.effectiveElapsed)}</strong>
+                        </div>
+                        <div>
+                          ${
+                            team.solved
+                              ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Évadés !</span>`
+                              : team.timedOut
+                              ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30">Temps écoulé</span>`
+                              : `<span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">En cours</span>`
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPodiumCard(team, rank, medal, gradientClasses, extraClasses = "") {
+      return `
+        <div class="glass-card rounded-3xl p-5 bg-gradient-to-b ${gradientClasses} border text-center space-y-2 animate-pop-in ${extraClasses}">
+          <div class="text-3xl">${medal}</div>
+          <div class="text-xs font-mono uppercase tracking-wider text-slate-300">Place #${rank}</div>
+          <div class="font-display text-lg font-bold text-white">${team.avatar} ${escapeHtml(team.name)}</div>
+          <div class="text-xs text-slate-300">${team.members.map(escapeHtml).join(", ")}</div>
+          <div class="pt-2">
+            <span class="inline-block px-3 py-1 rounded-xl bg-slate-950/70 font-mono text-sm font-bold text-emerald-300">
+              ${team.solved ? `⏱️ ${formatDuration(team.effectiveElapsed)}` : `${team.stageIndex} énigme(s) • ${formatDuration(team.effectiveElapsed)}`}
+            </span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCreatorGuideAndCatalog() {
+      const githubPagesUrl = window.location.origin + window.location.pathname;
+      return `
+        <div class="space-y-6">
+          <!-- Hébergement GitHub Pages -->
+          <div class="glass-card rounded-3xl p-5 sm:p-6 border border-indigo-400/25">
+            <h2 class="font-display text-xl font-bold text-white mb-2">🌐 Hébergement sur GitHub Pages</h2>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+              Cette WebApp est conçue dans un fichier unique autonome (<code class="font-mono text-indigo-300">index.html</code>) prête pour <strong>GitHub Pages</strong> :
+            </p>
+            <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-300">
+              <li>Créez un dépôt GitHub (ex. <code class="font-mono text-slate-100">escape-game-live</code>) et placez-y ce fichier sous le nom <code class="font-mono text-indigo-300">index.html</code>.</li>
+              <li>Dans <strong>Settings → Pages</strong> du dépôt, sélectionnez la branche <code class="font-mono text-slate-100">main</code> et le dossier <code class="font-mono text-slate-100">/ (root)</code>.</li>
+              <li>Votre URL publique sera disponible en quelques instants (ex. <span class="font-mono text-emerald-300">${escapeHtml(githubPagesUrl)}</span>).</li>
+            </ol>
+          </div>
+
+          <!-- Catalogue complet des 25 scénarios (5 thèmes x 5 parties) -->
+          <div class="glass-card rounded-3xl p-5 sm:p-6">
+            <h2 class="font-display text-xl font-bold text-white mb-1">📚 Catalogue des 25 Scénarios (5 par thème)</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mb-5">
+              À chaque création de session, une partie est tirée aléatoirement parmi les 5 scénarios du thème sélectionné.
+            </p>
+
+            <div class="space-y-6">
+              ${Object.values(THEMES)
+                .map((t) => {
+                  const scenarios = SCENARIO_BANK[t.id] || [];
+                  return `
+                    <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+                      <h3 class="font-display text-base font-bold text-white mb-3 flex items-center gap-2">
+                        <span>${t.emoji}</span>
+                        <span>Thème : ${escapeHtml(t.label)}</span>
+                        <span class="text-xs font-mono text-slate-400">(${scenarios.length} parties)</span>
+                      </h3>
+                      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        ${scenarios
+                          .map(
+                            (sc, i) => `
+                              <div class="p-3.5 rounded-xl bg-slate-950/75 border border-slate-800/90 space-y-1.5">
+                                <div class="text-[11px] font-mono text-indigo-300">Partie ${i + 1}/5 • ${sc.stages.length} énigmes</div>
+                                <div class="font-semibold text-sm text-white">${escapeHtml(sc.title)}</div>
+                                <div class="text-xs text-slate-400 line-clamp-2">${escapeHtml(sc.intro)}</div>
+                              </div>
+                            `
+                          )
+                          .join("")}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. EXPÉRIENCE JOUEUR SUR TÉLÉPHONE MOBILE
+    // =========================================================================
+    function renderPlayerView() {
+      const s = appState.session;
+
+      if (!s) {
+        return `
+          <div class="max-w-lg mx-auto w-full px-4 py-10">
+            <div class="glass-card rounded-3xl p-6 text-center space-y-4">
+              <div class="text-4xl">📱</div>
+              <h2 class="font-display text-xl font-bold text-white">Aucune session active détectée</h2>
+              <p class="text-sm text-slate-400">
+                Ouvrez le lien reçu par WhatsApp, Mail ou SMS, ou créez une session dans l'onglet <strong>Créateur</strong> pour tester.
+              </p>
+              <button
+                type="button"
+                data-action="switch-mode"
+                data-mode="creator"
+                class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition"
+              >
+                Aller au mode Créateur
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      const activeTeam =
+        s.teams.find((t) => t.id === appState.selectedTeamId) ||
+        s.teams[0];
+
+      return `
+        <div class="max-w-lg mx-auto w-full px-4 py-6 space-y-4">
+          <!-- Sélection de l'équipe sur mobile -->
+          <div class="glass-card rounded-2xl p-3.5">
+            <label class="block text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">
+              Choisissez votre équipe (${escapeHtml(s.id)})
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              ${s.teams
+                .map((t) => {
+                  const isSel = activeTeam && t.id === activeTeam.id;
+                  return `
+                    <button
+                      type="button"
+                      data-action="join-team"
+                      data-team-id="${escapeAttr(t.id)}"
+                      class="p-2.5 rounded-xl text-left text-xs font-semibold border transition flex items-center gap-2 ${
+                        isSel
+                          ? "bg-emerald-600/25 border-emerald-400 text-white"
+                          : "bg-slate-900/75 border-slate-800 text-slate-300 hover:border-slate-600"
+                      }"
+                    >
+                      <span class="text-base">${t.avatar}</span>
+                      <span class="truncate">${escapeHtml(t.name)}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+
+          ${activeTeam ? renderMobileTeamCard(s, activeTeam, false) : ""}
+        </div>
+      `;
+    }
+
+    function renderMobileTeamCard(session, team, isPreview = false) {
+      const themeObj = THEMES[session.theme] || THEMES["Noël"];
+      const scenario = getScenarioById(session.theme, session.scenarioId);
+      const remSec = getTeamRemainingSeconds(session, team);
+      const totalStages = scenario.stages.length;
+      const currentStage = scenario.stages[team.stageIndex];
+
+      // 1. Si l'équipe a résolu toutes les énigmes -> Fin de jeu + Chrono arrêté
+      if (team.solved) {
+        return `
+          <div class="glass-card rounded-3xl p-6 border-2 border-emerald-400/50 bg-gradient-to-b from-emerald-950/60 to-slate-950/90 text-center space-y-4 animate-pop-in">
+            <div class="text-5xl">🏆</div>
+            <div class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              ÉVASION RÉUSSIE • CHRONO ARRÊTÉ
+            </div>
+            <h3 class="font-display text-2xl font-bold text-white">Bravo ${escapeHtml(team.name)} !</h3>
+            <p class="text-sm text-emerald-100/90 leading-relaxed">${escapeHtml(scenario.finalMessage)}</p>
+
+            <div class="p-4 rounded-2xl bg-slate-950/80 border border-emerald-500/30">
+              <div class="text-xs text-slate-400 uppercase tracking-wider">Votre temps final</div>
+              <div class="font-mono text-3xl font-extrabold text-emerald-300 mt-1">
+                ${formatDuration(team.elapsedSeconds)}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-action="switch-mode"
+              data-mode="creator"
+              class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition"
+            >
+              Voir le classement côté Créateur →
+            </button>
+          </div>
+        `;
+      }
+
+      // 2. Si le temps est écoulé -> Fin de session pour l'équipe, impossible de continuer
+      if (team.timedOut || (session.status === "playing" && remSec <= 0)) {
+        return `
+          <div class="glass-card rounded-3xl p-6 border-2 border-rose-500/50 bg-gradient-to-b from-rose-950/60 to-slate-950/90 text-center space-y-4 animate-pop-in">
+            <div class="text-5xl">⌛</div>
+            <div class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40">
+              TEMPS ÉCOULÉ • SESSION TERMINÉE
+            </div>
+            <h3 class="font-display text-xl font-bold text-white">Fin du temps imparti</h3>
+            <p class="text-sm text-rose-100/85 leading-relaxed">
+              Le chronomètre est arrivé à zéro. Votre session est verrouillée et votre progression (${team.stageIndex}/${totalStages} énigme(s)) a été transmise au créateur.
+            </p>
+            <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-rose-500/25 text-xs text-slate-300">
+              Temps enregistré : <strong class="font-mono text-rose-300">${formatDuration(team.elapsedSeconds ?? session.durationMinutes * 60)}</strong>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. Si le créateur n'a pas encore lancé le jeu (Salle d'attente)
+      if (session.status === "lobby") {
+        return `
+          <div class="glass-card rounded-3xl p-5 space-y-4 border border-indigo-400/25">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r ${themeObj.badgeClass} border">
+                ${themeObj.emoji} ${escapeHtml(themeObj.label)}
+              </span>
+              <span class="font-mono text-xs font-bold text-indigo-300">⏱️ ${session.durationMinutes} min</span>
+            </div>
+
+            <div>
+              <h3 class="font-display text-xl font-bold text-white">${team.avatar} ${escapeHtml(team.name)}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Membres : ${team.members.map(escapeHtml).join(", ")}</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
+              <div class="text-xs font-bold text-indigo-300 uppercase tracking-wider">Mission tirée au sort</div>
+              <div class="font-display font-bold text-base text-white">${escapeHtml(scenario.title)}</div>
+              <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(scenario.intro)}</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-center space-y-1">
+              <div class="text-sm font-bold text-amber-200">⏳ En attente du top départ...</div>
+              <div class="text-xs text-amber-100/80">
+                Le créateur va lancer la partie et démarrer votre chronomètre.
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Partie en cours : Énigme active + Chrono live + Validation
+      const inputId = isPreview ? "previewAnswerInput" : "playerAnswerInput";
+      const formAction = isPreview ? "submit-preview-answer" : "submit-player-answer";
+
+      return `
+        <div class="glass-card rounded-3xl p-5 space-y-4 border border-indigo-400/30">
+          <!-- Barre Chrono & Progression -->
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <div class="text-xs font-bold text-white">${team.avatar} ${escapeHtml(team.name)}</div>
+              <div class="text-[11px] text-slate-400">${themeObj.emoji} ${escapeHtml(scenario.title)}</div>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-2xl bg-slate-950 border border-slate-700 text-right">
+              <div class="text-[10px] uppercase text-slate-400">Restant</div>
+              <div class="font-mono text-base font-bold ${remSec <= 60 ? "text-rose-400 animate-pulse" : "text-emerald-300"}">
+                ${formatDuration(remSec)}
+              </div>
+            </div>
+          </div>
+
+          <!-- Étapes -->
+          <div class="flex items-center gap-1.5">
+            ${scenario.stages
+              .map((st, idx) => {
+                const done = idx < team.stageIndex;
+                const current = idx === team.stageIndex;
+                return `
+                  <div class="flex-1 h-2 rounded-full ${
+                    done ? "bg-emerald-400" : current ? "bg-indigo-500" : "bg-slate-800"
+                  }" title="${escapeAttr(st.title)}"></div>
+                `;
+              })
+              .join("")}
+          </div>
+
+          ${
+            currentStage
+              ? `
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-mono font-bold text-indigo-300 uppercase">
+                      Énigme ${team.stageIndex + 1} / ${totalStages}
+                    </span>
+                    <button
+                      type="button"
+                      data-action="use-hint"
+                      data-team-id="${escapeAttr(team.id)}"
+                      class="text-xs text-amber-300 hover:text-amber-200 underline font-medium"
+                    >
+                      💡 Indice
+                    </button>
+                  </div>
+
+                  <h4 class="font-display text-lg font-bold text-white">${escapeHtml(currentStage.title)}</h4>
+                  <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${escapeHtml(currentStage.story)}</p>
+
+                  <div class="p-3.5 rounded-2xl bg-indigo-950/45 border border-indigo-400/25">
+                    <div class="text-sm font-semibold text-indigo-100">${escapeHtml(currentStage.question)}</div>
+                  </div>
+
+                  ${
+                    appState.showHint
+                      ? `
+                        <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs text-amber-200 animate-pop-in">
+                          💡 <strong>Indice :</strong> ${escapeHtml(currentStage.hint)}
+                        </div>
+                      `
+                      : ""
+                  }
+
+                  <form data-form="${formAction}" data-team-id="${escapeAttr(team.id)}" class="space-y-2.5 pt-1">
+                    <input
+                      type="text"
+                      id="${inputId}"
+                      value="${escapeAttr(appState.answerInput)}"
+                      placeholder="Entrez votre réponse ou code..."
+                      autocomplete="off"
+                      class="w-full px-4 py-3.5 rounded-2xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="submit"
+                      class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-display font-bold text-sm shadow-lg transition active:scale-[0.99]"
+                    >
+                      🔓 Valider la réponse
+                    </button>
+                  </form>
+
+                  ${
+                    appState.feedback
+                      ? `
+                        <div class="p-3 rounded-xl text-xs font-medium border animate-pop-in ${
+                          appState.feedback.type === "success"
+                            ? "bg-emerald-950/70 border-emerald-500/40 text-emerald-200"
+                            : "bg-rose-950/70 border-rose-500/40 text-rose-200 animate-shake"
+                        }">
+                          ${escapeHtml(appState.feedback.text)}
+                        </div>
+                      `
+                      : ""
+                  }
+                </div>
+              `
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. RENDU GLOBAL & ÉCOUTEURS D'ÉVÉNEMENTS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      if (!root) return;
+
+      // Préserver le focus et la position du curseur si l'utilisateur tape dans un champ
+      const activeEl = document.activeElement;
+      const activeId = activeEl ? activeEl.id : null;
+      const selStart = activeEl && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
+
+      const bodyContent =
+        appState.mode === "player"
+          ? renderPlayerView()
+          : `
+            <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1">
+              ${renderCreatorNavTabs()}
+              ${
+                appState.creatorTab === "setup"
+                  ? renderCreatorSetup()
+                  : appState.creatorTab === "live"
+                  ? renderCreatorLive()
+                  : appState.creatorTab === "leaderboard"
+                  ? renderCreatorLeaderboard()
+                  : renderCreatorGuideAndCatalog()
+              }
+            </main>
+          `;
+
+      root.innerHTML = `
+        ${renderTopHeader()}
+        ${renderToastAndFirebasePanel()}
+        <div class="flex-1 flex flex-col">
+          ${bodyContent}
+        </div>
+        <footer class="border-t border-slate-800/70 py-4 px-4 text-center text-xs text-slate-500">
+          EscapeQuest Live • 5 thèmes × 5 scénarios (25 escape games) • Prêt pour GitHub Pages
+        </footer>
+      `;
+
+      if (activeId) {
+        const nextEl = document.getElementById(activeId);
+        if (nextEl) {
+          nextEl.focus();
+          if (selStart !== null && typeof nextEl.setSelectionRange === "function") {
+            try {
+              nextEl.setSelectionRange(selStart, selStart);
+            } catch (_) {}
+          }
+        }
+      }
+    }
+
+    // Délégation globale des clics
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+
+      if (action === "switch-mode") {
+        const nextMode = btn.getAttribute("data-mode");
+        appState.mode = nextMode;
+        if (nextMode === "player" && appState.session && !appState.selectedTeamId && appState.session.teams[0]) {
+          connectTeamToSession(appState.session.teams[0].id);
+          return;
+        }
+        render();
+      } else if (action === "toggle-sound") {
+        soundEnabled = !soundEnabled;
+        showToast(soundEnabled ? "Sons activés" : "Sons coupés", "info");
+        render();
+      } else if (action === "toggle-firebase-panel") {
+        appState.showFirebasePanel = !appState.showFirebasePanel;
+        render();
+      } else if (action === "apply-firebase-config") {
+        initFirebaseIfConfigured(appState.fbConfigDraft).then((ok) => {
+          if (ok && appState.session) {
+            persistSession(appState.session);
+            subscribeToSession(appState.session.id, handleRemoteSessionUpdate);
+          }
+          showToast(
+            ok ? "Synchronisation Cloud activée !" : "Vérifiez apiKey et projectId Firebase.",
+            ok ? "success" : "error"
+          );
+          render();
+        });
+      } else if (action === "creator-tab") {
+        appState.creatorTab = btn.getAttribute("data-tab");
+        render();
+      } else if (action === "add-players") {
+        const inputEl = document.getElementById("playerNameInput");
+        const raw = inputEl ? inputEl.value : appState.playerInput;
+        const parts = String(raw || "")
+          .split(/[\n,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (parts.length === 0) {
+          showToast("Saisissez au moins un prénom de joueur.", "error");
+          return;
+        }
+        appState.players = [...appState.players, ...parts];
+        appState.playerInput = "";
+        playSuccessSound();
+        render();
+      } else if (action === "remove-player") {
+        const idx = Number(btn.getAttribute("data-index"));
+        appState.players = appState.players.filter((_, i) => i !== idx);
+        render();
+      } else if (action === "clear-players") {
+        appState.players = [];
+        render();
+      } else if (action === "set-duration") {
+        appState.durationMinutes = Number(btn.getAttribute("data-minutes")) || 15;
+        render();
+      } else if (action === "set-team-size") {
+        appState.teamSize = Number(btn.getAttribute("data-size")) || 2;
+        render();
+      } else if (action === "select-theme") {
+        appState.theme = btn.getAttribute("data-theme");
+        playTone(620, 0.08, "sine", 0);
+        render();
+      } else if (action === "create-session") {
+        createDraftSession();
+      } else if (action === "go-live-tab") {
+        appState.creatorTab = "live";
+        render();
+      } else if (action === "reshuffle-teams") {
+        reshuffleTeamsInSession();
+      } else if (action === "start-game") {
+        startGameSession();
+      } else if (action === "end-session") {
+        endGameSessionNow();
+      } else if (action === "new-session") {
+        resetForNewSession();
+      } else if (action === "copy-session-link") {
+        copyToClipboard(buildPlayerShareUrl(null), "Lien général de session copié !");
+      } else if (action === "copy-team-link") {
+        const url = btn.getAttribute("data-url");
+        copyToClipboard(url, "Lien direct de l'équipe copié !");
+      } else if (action === "open-team-mobile") {
+        const teamId = btn.getAttribute("data-team-id");
+        appState.mode = "player";
+        connectTeamToSession(teamId);
+      } else if (action === "join-team") {
+        const teamId = btn.getAttribute("data-team-id");
+        connectTeamToSession(teamId);
+      } else if (action === "use-hint") {
+        const teamId = btn.getAttribute("data-team-id");
+        useHintForTeam(teamId);
+      }
+    });
+
+    // Saisie dynamique dans les champs
+    document.addEventListener("input", (e) => {
+      const target = e.target;
+      if (target.id === "playerNameInput") {
+        appState.playerInput = target.value;
+      } else if (target.id === "playerAnswerInput" || target.id === "previewAnswerInput") {
+        appState.answerInput = target.value;
+      } else if (target.hasAttribute("data-setting")) {
+        const key = target.getAttribute("data-setting");
+        appState[key] = Number(target.value) || 1;
+        render();
+      } else if (target.hasAttribute("data-fb-field")) {
+        const field = target.getAttribute("data-fb-field");
+        appState.fbConfigDraft[field] = target.value;
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const target = e.target;
+      if (target.getAttribute("data-action") === "change-preview-team") {
+        appState.previewTeamId = target.value;
+        appState.feedback = null;
+        appState.showHint = false;
+        render();
+      }
+    });
+
+    // Validation des formulaires d'énigmes (Entrée ou clic sur Valider)
+    document.addEventListener("submit", (e) => {
+      const form = e.target.closest("[data-form]");
+      if (!form) return;
+      e.preventDefault();
+      const teamId = form.getAttribute("data-team-id");
+      submitTeamAnswer(teamId, appState.answerInput);
+    });
+
+    // =========================================================================
+    // 10. INITIALISATION DE LA PAGE & BOUCLE CHRONO (1 SECONDE)
+    // =========================================================================
+    async function bootstrap() {
+      await initFirebaseIfConfigured();
+
+      // Lecture éventuelle des paramètres d'URL (#mode=player&session=...&teamId=...)
+      const hashStr = (window.location.hash || "").replace(/^#/, "");
+      if (hashStr) {
+        const params = new URLSearchParams(hashStr);
+        const modeParam = params.get("mode");
+        const encodedSession = params.get("session");
+        const teamIdParam = params.get("teamId");
+        const sessionIdParam = params.get("sessionId");
+
+        if (encodedSession) {
+          const decoded = decodeSessionFromUrl(encodedSession);
+          if (decoded && decoded.id) {
+            appState.session = decoded;
+            if (teamIdParam) {
+              appState.selectedTeamId = teamIdParam;
+            } else if (decoded.teams && decoded.teams[0]) {
+              appState.selectedTeamId = decoded.teams[0].id;
+            }
+          }
+        }
+
+        if (sessionIdParam && firebaseState.enabled) {
+          const ref = getSessionDocRef(sessionIdParam);
+          if (ref) {
+            try {
+              const snap = await getDoc(ref);
+              if (snap.exists()) {
+                appState.session = snap.data();
+              }
+            } catch (_) {}
+          }
+          subscribeToSession(sessionIdParam, handleRemoteSessionUpdate);
+        }
+
+        if (modeParam === "player") {
+          appState.mode = "player";
+          if (appState.session && appState.selectedTeamId) {
+            appState.session = {
+              ...appState.session,
+              teams: appState.session.teams.map((t) =>
+                t.id === appState.selectedTeamId ? { ...t, connected: true } : t
+              )
+            };
+          }
+        }
+      }
+
+      render();
+
+      // Mise à jour chaque seconde des chronos et détection de fin de temps
+      setInterval(() => {
+        appState.nowTick = Date.now();
+        if (appState.session && appState.session.status === "playing") {
+          syncTimersAndExpiration();
+          render();
+        }
+      }, 1000);
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
