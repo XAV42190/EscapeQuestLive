@@ -34,6 +34,7 @@
     const POINTER_KEY = "eq_live_v3_active_session";
     const BROADCAST_CHANNEL_NAME = "escapequest_live_v2";
     const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-live";
+    const HINT_PENALTY_SECONDS = 60;
 
     const THEMES = {
       "Noël": {
@@ -775,6 +776,8 @@
       draftTeams: [],
       selectedTeamId: null,
       revealedHints: {},
+      unlockedHints: {},
+      pendingHintConfirm: null,
       answerFeedback: {},
       soundEnabled: true,
       session: null,
@@ -927,6 +930,8 @@
           solved: false,
           solvedAt: null,
           elapsedSeconds: 0,
+          penaltySeconds: 0,
+          hintsUsed: 0,
           finishedReason: null
         });
       }
@@ -1030,6 +1035,8 @@
         solved: Boolean(team.solved),
         finishedAt: team.solvedAt || null,
         elapsedSeconds: Number(team.elapsedSeconds || 0),
+        penaltySeconds: Number(team.penaltySeconds || 0),
+        hintsUsed: Number(team.hintsUsed || 0),
         finishedReason: team.finishedReason || null
       };
     }
@@ -1052,6 +1059,8 @@
           solved: false,
           solvedAt: null,
           elapsedSeconds: 0,
+          penaltySeconds: 0,
+          hintsUsed: 0,
           finishedReason: null
         };
 
@@ -1067,6 +1076,8 @@
           merged.currentPuzzleIndex = Math.max(Number(merged.currentPuzzleIndex || 0), Number(localTeam.currentPuzzleIndex || 0));
           merged.solved = Boolean(merged.solved || localTeam.solved || localTeam.status === "won");
           merged.solvedAt = merged.solvedAt || localTeam.finishedAt || null;
+          merged.penaltySeconds = Math.max(Number(merged.penaltySeconds || 0), Number(localTeam.penaltySeconds || 0));
+          merged.hintsUsed = Math.max(Number(merged.hintsUsed || 0), Number(localTeam.hintsUsed || 0));
           merged.finishedReason = merged.finishedReason || localTeam.finishedReason || (merged.solved ? "solved" : null);
           if (merged.solved || merged.finishedReason) {
             merged.elapsedSeconds = Number(localTeam.elapsedSeconds || merged.elapsedSeconds || 0);
@@ -1095,7 +1106,7 @@
         state.session.teams.forEach((team) => {
           if (!team.solved && !team.finishedReason) {
             team.finishedReason = "session_ended";
-            team.elapsedSeconds = team.elapsedSeconds || state.session.durationSeconds;
+            team.elapsedSeconds = team.elapsedSeconds || (state.session.durationSeconds + (Number(team.penaltySeconds) || 0));
           }
         });
       }
@@ -1116,6 +1127,8 @@
       team.currentPuzzleIndex = Math.max(Number(team.currentPuzzleIndex || 0), Number(payload.currentPuzzleIndex || 0));
       team.solved = Boolean(team.solved || payload.solved || payload.status === "won");
       team.solvedAt = team.solvedAt || payload.finishedAt || null;
+      team.penaltySeconds = Math.max(Number(team.penaltySeconds || 0), Number(payload.penaltySeconds || 0));
+      team.hintsUsed = Math.max(Number(team.hintsUsed || 0), Number(payload.hintsUsed || 0));
       team.finishedReason = team.finishedReason || payload.finishedReason || (team.solved ? "solved" : payload.status === "timeout" ? "timeout" : null);
       if (team.solved || team.finishedReason) {
         team.elapsedSeconds = Number(payload.elapsedSeconds || team.elapsedSeconds || 0);
@@ -1421,7 +1434,7 @@
               const currentTeam = state.session?.teams?.find((t) => String(t.id) === String(teamId));
               const payload = currentTeam
                 ? extractTeamStatePayload({ ...currentTeam, connected: true })
-                : { teamId: String(teamId), connected: true, joinedAt: Date.now(), lastSeen: Date.now(), status: "waiting", currentPuzzleIndex: 0, solvedCount: 0, solved: false, elapsedSeconds: 0 };
+                : { teamId: String(teamId), connected: true, joinedAt: Date.now(), lastSeen: Date.now(), status: "waiting", currentPuzzleIndex: 0, solvedCount: 0, solved: false, elapsedSeconds: 0, penaltySeconds: 0, hintsUsed: 0 };
               conn.send({ type: "TEAM_HELLO", sessionId, teamId: String(teamId), state: payload });
               conn.send({ type: "REQUEST_MASTER", sessionId, teamId: String(teamId) });
               render();
@@ -1560,6 +1573,8 @@
         solved: false,
         solvedAt: null,
         elapsedSeconds: 0,
+        penaltySeconds: 0,
+        hintsUsed: 0,
         finishedReason: null
       }));
 
@@ -1581,6 +1596,8 @@
       state.pendingSessionId = sessionId;
       state.selectedTeamId = teamsCopy[0]?.id || null;
       state.revealedHints = {};
+      state.unlockedHints = {};
+      state.pendingHintConfirm = null;
       state.answerFeedback = {};
       state.creatorStep = "share";
       state.mode = "creator";
@@ -1614,7 +1631,7 @@
           type: "TEAM_HELLO",
           sessionId: state.pendingSessionId,
           teamId: targetId,
-          state: { teamId: targetId, connected: true, joinedAt: Date.now(), lastSeen: Date.now(), status: "waiting", currentPuzzleIndex: 0, solvedCount: 0, solved: false, elapsedSeconds: 0 }
+          state: { teamId: targetId, connected: true, joinedAt: Date.now(), lastSeen: Date.now(), status: "waiting", currentPuzzleIndex: 0, solvedCount: 0, solved: false, elapsedSeconds: 0, penaltySeconds: 0, hintsUsed: 0 }
         });
         postLocalBroadcast({ type: "REQUEST_MASTER", sessionId: state.pendingSessionId, teamId: targetId });
       }
@@ -1633,6 +1650,8 @@
       state.session.teams.forEach((team) => {
         if (!team.solved && !team.finishedReason) {
           team.elapsedSeconds = 0;
+          team.penaltySeconds = 0;
+          team.hintsUsed = 0;
         }
       });
 
@@ -1653,7 +1672,8 @@
       state.session.endedAt = now;
       state.session.teams.forEach((team) => {
         if (!team.solved) {
-          team.elapsedSeconds = team.elapsedSeconds || elapsedGlobal || state.session.durationSeconds;
+          const baseElapsed = elapsedGlobal || state.session.durationSeconds;
+          team.elapsedSeconds = baseElapsed + (Number(team.penaltySeconds) || 0);
           team.finishedReason = team.finishedReason || "session_ended";
         }
       });
@@ -1678,7 +1698,7 @@
         sess.endedAt = now;
         sess.teams.forEach((team) => {
           if (!team.solved) {
-            team.elapsedSeconds = limit;
+            team.elapsedSeconds = limit + (Number(team.penaltySeconds) || 0);
             team.finishedReason = "timeout";
           }
         });
@@ -1686,7 +1706,7 @@
       } else {
         sess.teams.forEach((team) => {
           if (!team.solved && !team.finishedReason) {
-            team.elapsedSeconds = totalElapsed;
+            team.elapsedSeconds = totalElapsed + (Number(team.penaltySeconds) || 0);
           }
         });
       }
@@ -1722,6 +1742,42 @@
       elapsedEls.forEach((el) => {
         el.textContent = formatDuration(elapsed);
       });
+
+      const teamClockEls = document.querySelectorAll("[data-team-live-chrono]");
+      teamClockEls.forEach((el) => {
+        const tId = el.getAttribute("data-team-live-chrono");
+        const t = sess.teams.find((x) => String(x.id) === String(tId));
+        if (t && !t.solved && !t.finishedReason && sess.status === "playing") {
+          el.textContent = formatDuration(elapsed + (Number(t.penaltySeconds) || 0));
+        }
+      });
+    }
+
+    function confirmUnlockHint(hintKey, teamId) {
+      const sess = state.session;
+      if (!sess || sess.status !== "playing") return;
+      const team = sess.teams.find((t) => String(t.id) === String(teamId));
+      if (!team || team.solved || team.finishedReason) return;
+
+      if (!state.unlockedHints[hintKey]) {
+        state.unlockedHints[hintKey] = true;
+        team.hintsUsed = (Number(team.hintsUsed) || 0) + 1;
+        team.penaltySeconds = (Number(team.penaltySeconds) || 0) + HINT_PENALTY_SECONDS;
+
+        const now = Date.now();
+        const rawElapsed = sess.startedAt
+          ? Math.min(sess.durationSeconds, Math.max(0, Math.floor((now - sess.startedAt) / 1000)))
+          : 0;
+        team.elapsedSeconds = rawElapsed + team.penaltySeconds;
+
+        publishTeamState(team);
+        playTone(330, 0.16, "triangle");
+        showToast("Indice affiché : +1 minute de pénalité ajoutée au temps de l'équipe.", "error");
+      }
+
+      state.revealedHints[hintKey] = true;
+      state.pendingHintConfirm = null;
+      render();
     }
 
     function submitPuzzleAnswer(teamId, rawAnswer) {
@@ -1751,13 +1807,15 @@
         ok: true,
         text: "Bonne réponse ! Énigme validée."
       };
+      state.pendingHintConfirm = null;
 
       const nextIndex = team.currentPuzzleIndex + 1;
       if (nextIndex >= puzzles.length) {
         const now = Date.now();
-        const finalElapsed = sess.startedAt
+        const rawElapsed = sess.startedAt
           ? Math.min(sess.durationSeconds, Math.max(1, Math.floor((now - sess.startedAt) / 1000)))
-          : team.elapsedSeconds || 1;
+          : Math.max(1, (team.elapsedSeconds || 1) - (Number(team.penaltySeconds) || 0));
+        const finalElapsed = rawElapsed + (Number(team.penaltySeconds) || 0);
 
         team.currentPuzzleIndex = puzzles.length;
         team.solved = true;
@@ -1830,6 +1888,8 @@
       state.creatorStep = "setup";
       state.draftTeams = [];
       state.revealedHints = {};
+      state.unlockedHints = {};
+      state.pendingHintConfirm = null;
       state.answerFeedback = {};
       try {
         window.localStorage.removeItem(POINTER_KEY);
@@ -2139,7 +2199,7 @@
 
                 <div class="space-y-2.5">
                   <div class="text-xs text-slate-400">
-                    Nommez vos <span class="text-white font-bold">${expectedTeams}</span> équipe(s) puis cliquez sur le bouton de tirage aléatoire :
+                    Nommez vos <span class="text-white font-bold">${expectedTeams}</span> équipe(s) avant ou après le tirage aléatoire :
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     ${state.customTeamNames
@@ -2178,11 +2238,21 @@
                          </div>`
                       : state.draftTeams
                           .map(
-                            (team) => `
+                            (team, idx) => `
                               <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                  <div class="text-sm font-extrabold text-white">${escapeHtml(team.name)}</div>
-                                  <div class="text-xs text-slate-400 mt-0.5">
+                                <div class="flex-1 min-w-[180px]">
+                                  <div class="flex items-center gap-1.5">
+                                    <span class="text-xs text-slate-500">✏️</span>
+                                    <input
+                                      type="text"
+                                      value="${escapeHtml(team.name)}"
+                                      data-action="draft-team-name"
+                                      data-team-index="${idx}"
+                                      placeholder="Nom de l'équipe ${idx + 1}"
+                                      class="w-full bg-slate-900/70 border border-slate-700/80 focus:border-indigo-400 rounded-xl px-2.5 py-1 text-sm font-extrabold text-white focus:outline-none"
+                                    />
+                                  </div>
+                                  <div class="text-xs text-slate-400 mt-1.5">
                                     ${
                                       team.members.length > 0
                                         ? escapeHtml(team.members.join(" • "))
@@ -2333,6 +2403,7 @@
                 )}`;
 
                 const totalPuzzles = sess.scenario?.puzzles?.length || 3;
+                const penaltyMinutes = Math.round((Number(team.penaltySeconds) || 0) / 60);
                 const statusBadge = team.solved
                   ? `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
                        ✅ Terminé en ${formatDuration(team.elapsedSeconds)}
@@ -2360,9 +2431,18 @@
                       ${statusBadge}
                     </div>
 
-                    <div class="flex items-center justify-between text-xs bg-slate-950/90 border border-slate-800 rounded-2xl px-3 py-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-950/90 border border-slate-800 rounded-2xl px-3 py-2.5">
                       <span class="text-slate-400">Progression : <strong class="text-white">${Math.min(team.currentPuzzleIndex, totalPuzzles)}/${totalPuzzles}</strong> énigme(s)</span>
-                      <span class="text-slate-400">Chrono : <strong class="text-indigo-300 tabular-nums">${formatDuration(team.elapsedSeconds)}</strong></span>
+                      <div class="flex items-center gap-2">
+                        ${
+                          penaltyMinutes > 0
+                            ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 font-bold">
+                                 +${penaltyMinutes} min pénalité
+                               </span>`
+                            : ""
+                        }
+                        <span class="text-slate-400">Chrono : <strong data-team-live-chrono="${escapeHtml(team.id)}" class="text-indigo-300 tabular-nums">${formatDuration(team.elapsedSeconds)}</strong></span>
+                      </div>
                     </div>
 
                     <div class="space-y-2">
@@ -2452,11 +2532,13 @@
             ${ranked
               .map((team) => {
                 const medal = medals[team.rank - 1] || `#${team.rank}`;
+                const penaltyMinutes = Math.round((Number(team.penaltySeconds) || 0) / 60);
+                const penaltySuffix = penaltyMinutes > 0 ? ` (dont +${penaltyMinutes} min pénalité)` : "";
                 const badgeText = team.solved
-                  ? `🏆 Victoire · ${formatDuration(team.elapsedSeconds)}`
+                  ? `🏆 Victoire · ${formatDuration(team.elapsedSeconds)}${penaltySuffix}`
                   : team.finishedReason === "timeout"
-                  ? `⏰ Temps écoulé · ${team.currentPuzzleIndex}/${team.totalPuzzles} énigmes`
-                  : `⏱️ ${formatDuration(team.elapsedSeconds)} · ${team.currentPuzzleIndex}/${team.totalPuzzles} énigmes`;
+                  ? `⏰ Temps écoulé · ${team.currentPuzzleIndex}/${team.totalPuzzles} énigmes · ${formatDuration(team.elapsedSeconds)}${penaltySuffix}`
+                  : `⏱️ ${formatDuration(team.elapsedSeconds)}${penaltySuffix} · ${team.currentPuzzleIndex}/${team.totalPuzzles} énigmes`;
 
                 return `
                   <div class="glass-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 ${
@@ -2538,6 +2620,7 @@
         ? Math.min(sess.durationSeconds, Math.max(0, Math.floor((now - sess.startedAt) / 1000)))
         : 0;
       const remaining = Math.max(0, sess.durationSeconds - elapsed);
+      const penaltyMinutes = Math.round((Number(team?.penaltySeconds) || 0) / 60);
 
       const teamPickerHtml = state.isLockedPlayerLink
         ? `
@@ -2546,8 +2629,17 @@
               <div class="text-xs text-slate-400">Équipe connectée</div>
               <div class="text-sm sm:text-base font-extrabold text-white">${escapeHtml(team?.name || "Équipe")}</div>
             </div>
-            <div class="text-xs text-emerald-300 font-semibold">
-              ${escapeHtml((team?.members || []).join(" • "))}
+            <div class="flex items-center gap-2 flex-wrap">
+              ${
+                penaltyMinutes > 0
+                  ? `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-400/35">
+                       ⚠️ +${penaltyMinutes} min pénalité (${team.hintsUsed} indice${team.hintsUsed > 1 ? "s" : ""})
+                     </span>`
+                  : ""
+              }
+              <div class="text-xs text-emerald-300 font-semibold">
+                ${escapeHtml((team?.members || []).join(" • "))}
+              </div>
             </div>
           </div>
         `
@@ -2587,8 +2679,13 @@
               Votre équipe <strong class="text-white">${escapeHtml(team.name)}</strong> a validé les ${totalPuzzles} énigmes !
             </p>
             <div class="inline-block px-5 py-3 rounded-2xl bg-slate-950 border border-emerald-500/30">
-              <div class="text-xs text-slate-400">Temps final enregistré</div>
+              <div class="text-xs text-slate-400">Temps total final enregistré</div>
               <div class="text-2xl font-black text-emerald-300 tabular-nums mt-0.5">${formatDuration(team.elapsedSeconds)}</div>
+              ${
+                penaltyMinutes > 0
+                  ? `<div class="text-xs text-amber-300 font-semibold mt-1">Dont +${penaltyMinutes} min de pénalité (${team.hintsUsed} indice${team.hintsUsed > 1 ? "s" : ""})</div>`
+                  : ""
+              }
             </div>
           </div>
         `;
@@ -2598,7 +2695,7 @@
             <div class="text-5xl">⏰</div>
             <h3 class="text-2xl font-black text-rose-300">Temps écoulé — Session terminée</h3>
             <p class="text-sm text-slate-300">
-              Le temps imparti est terminé. Vous avez résolu <strong class="text-white">${team.currentPuzzleIndex}/${totalPuzzles}</strong> énigme(s) en <strong class="text-white">${formatDuration(team.elapsedSeconds)}</strong>.
+              Le temps imparti est terminé. Vous avez résolu <strong class="text-white">${team.currentPuzzleIndex}/${totalPuzzles}</strong> énigme(s) en <strong class="text-white">${formatDuration(team.elapsedSeconds)}</strong>${penaltyMinutes > 0 ? ` (dont +${penaltyMinutes} min de pénalité)` : ""}.
             </p>
           </div>
         `;
@@ -2619,7 +2716,9 @@
         const puzzleIdx = Math.min(team.currentPuzzleIndex || 0, totalPuzzles - 1);
         const currentPuzzle = puzzles[puzzleIdx];
         const hintKey = `${team.id}_${puzzleIdx}`;
+        const hintUnlocked = Boolean(state.unlockedHints[hintKey]);
         const hintVisible = Boolean(state.revealedHints[hintKey]);
+        const showConfirmBox = state.pendingHintConfirm && state.pendingHintConfirm.hintKey === hintKey;
         const feedback = state.answerFeedback[team.id];
 
         bodyCardHtml = `
@@ -2639,6 +2738,40 @@
                 ${escapeHtml(currentPuzzle?.question || "")}
               </p>
             </div>
+
+            ${
+              showConfirmBox
+                ? `<div class="p-4 sm:p-5 rounded-2xl bg-amber-500/15 border border-amber-400/50 space-y-3">
+                     <div class="flex items-start gap-2.5">
+                       <span class="text-xl shrink-0">⚠️</span>
+                       <div class="space-y-1">
+                         <div class="text-sm font-extrabold text-amber-200">Alerte pénalité : +1 minute sur votre temps total</div>
+                         <p class="text-xs text-amber-100/90 leading-relaxed">
+                           L'utilisation d'un indice coûte <strong>1 minute (60 secondes) de pénalité</strong> qui sera ajoutée à votre temps final pour le classement. Voulez-vous vraiment afficher cet indice ?
+                         </p>
+                       </div>
+                     </div>
+                     <div class="flex flex-wrap gap-2 justify-end">
+                       <button
+                         type="button"
+                         data-action="cancel-hint"
+                         class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition"
+                       >
+                         Annuler
+                       </button>
+                       <button
+                         type="button"
+                         data-action="confirm-hint"
+                         data-hint-key="${escapeHtml(hintKey)}"
+                         data-team-id="${escapeHtml(team.id)}"
+                         class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 transition"
+                       >
+                         Confirmer (+1 min pénalité)
+                       </button>
+                     </div>
+                   </div>`
+                : ""
+            }
 
             ${
               hintVisible
@@ -2674,9 +2807,16 @@
                   type="button"
                   data-action="toggle-hint"
                   data-hint-key="${escapeHtml(hintKey)}"
+                  data-team-id="${escapeHtml(team.id)}"
                   class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 transition"
                 >
-                  ${hintVisible ? "Masquer l'indice" : "💡 Afficher un indice"}
+                  ${
+                    hintVisible
+                      ? "Masquer l'indice"
+                      : hintUnlocked
+                      ? "💡 Réafficher l'indice (déjà payé)"
+                      : "💡 Afficher un indice (+1 min pénalité)"
+                  }
                 </button>
                 <button
                   type="submit"
@@ -2812,6 +2952,13 @@
         syncCustomTeamNameSlots();
         const shuffledPresets = shuffleArray(TEAM_NAME_PRESETS);
         state.customTeamNames = state.customTeamNames.map((_, idx) => shuffledPresets[idx % shuffledPresets.length]);
+        if (state.draftTeams.length > 0) {
+          state.draftTeams.forEach((team, idx) => {
+            if (state.customTeamNames[idx]) {
+              team.name = state.customTeamNames[idx];
+            }
+          });
+        }
         render();
       } else if (action === "generate-random-teams") {
         generateRandomTeams();
@@ -2832,10 +2979,26 @@
         if (teamId) connectTeam(teamId);
       } else if (action === "toggle-hint") {
         const key = btn.getAttribute("data-hint-key");
-        if (key) {
+        const teamId = btn.getAttribute("data-team-id");
+        if (!key) return;
+        if (state.unlockedHints[key]) {
           state.revealedHints[key] = !state.revealedHints[key];
+          state.pendingHintConfirm = null;
+          render();
+        } else {
+          state.pendingHintConfirm = { hintKey: key, teamId };
+          playTone(420, 0.1, "sine");
           render();
         }
+      } else if (action === "confirm-hint") {
+        const key = btn.getAttribute("data-hint-key");
+        const teamId = btn.getAttribute("data-team-id");
+        if (key && teamId) {
+          confirmUnlockHint(key, teamId);
+        }
+      } else if (action === "cancel-hint") {
+        state.pendingHintConfirm = null;
+        render();
       } else if (action === "retry-sync") {
         const invite = readInviteParams();
         const targetId = invite.sessionId || state.session?.id || state.pendingSessionId || window.localStorage.getItem(POINTER_KEY);
@@ -2868,6 +3031,23 @@
         const idx = Number(target.getAttribute("data-team-index"));
         if (!Number.isNaN(idx) && idx >= 0) {
           state.customTeamNames[idx] = target.value;
+          if (state.draftTeams[idx]) {
+            state.draftTeams[idx].name = target.value;
+          }
+          const linkedDraftInput = document.querySelector(`input[data-action="draft-team-name"][data-team-index="${idx}"]`);
+          if (linkedDraftInput && linkedDraftInput !== target) {
+            linkedDraftInput.value = target.value;
+          }
+        }
+      } else if (action === "draft-team-name") {
+        const idx = Number(target.getAttribute("data-team-index"));
+        if (!Number.isNaN(idx) && idx >= 0 && state.draftTeams[idx]) {
+          state.draftTeams[idx].name = target.value;
+          state.customTeamNames[idx] = target.value;
+          const linkedCustomInput = document.querySelector(`input[data-action="custom-team-name"][data-team-index="${idx}"]`);
+          if (linkedCustomInput && linkedCustomInput !== target) {
+            linkedCustomInput.value = target.value;
+          }
         }
       }
     }
