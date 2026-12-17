@@ -37,17 +37,7 @@
 
   <script>
     // =========================================================================
-    // CONSTANTES & CONFIGURATION DE SYNCHRONISATION
-    // =========================================================================
-    const MASTER_STORAGE_PREFIX = "eq_live_v3_master_";
-    const TEAM_STORAGE_PREFIX = "eq_live_v3_team_";
-    const POINTER_KEY = "eq_live_v3_active_session";
-    const BROADCAST_CHANNEL_NAME = "escapequest_live_v2";
-    const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-live";
-    const HINT_PENALTY_SECONDS = 240;
-
-    // =========================================================================
-    // THÈMES (6 THÈMES · 26 SCÉNARIOS)
+    // THÈMES (8 THÈMES · 28 SCÉNARIOS)
     // =========================================================================
     const THEMES = {
       "Noël": {
@@ -79,6 +69,16 @@
         icon: "🧩",
         badge: "bg-cyan-500/15 text-cyan-300 border-cyan-400/30",
         tagline: "Horloges truquées, chiffrement César & assemblage de code"
+      },
+      "ASSE": {
+        icon: "💚",
+        badge: "bg-green-500/15 text-green-300 border-green-400/30",
+        tagline: "Le Chaudron, l'épopée de 76, légendes & records des Verts"
+      },
+      "Chanson": {
+        icon: "🎤",
+        badge: "bg-rose-500/15 text-rose-300 border-rose-400/30",
+        tagline: "Titres cachés, interprètes cultes, histoires & codes musicaux"
       }
     };
 
@@ -801,6 +801,116 @@
               question: "4. L'horloge arrêtée — Un dessin d'horloge (ou une vraie horloge sans pile) indique 11h15. Sur un cadenas en 24 heures, donnez les 4 chiffres de ce code.",
               hint: "Tout se joue sur le format de l'heure.",
               accepted: ["2315", "23 15", "23h15", "23:15"]
+            }
+          ]
+        }
+      ],
+
+      "ASSE": [
+        {
+          id: "asse-1",
+          title: "Les Archives Secrètes du Chaudron",
+          intro: "Le musée des Verts est verrouillé de l'intérieur. Seuls de véritables experts de l'AS Saint-Étienne viendront à bout de ces 8 énigmes très difficiles.",
+          puzzles: [
+            {
+              question: "1. Les origines en vert — Additionnez l'année de fondation du club originel (l'Amicale des employés des magasins Casino) et le nombre total de titres de Champion de France de D1/Ligue 1 remportés par l'ASSE. Quel nombre obtenez-vous ?",
+              hint: "Le club originel est né juste après la Première Guerre mondiale (1919) et l'ASSE possède 10 titres de Champion de France.",
+              accepted: ["1929"]
+            },
+            {
+              question: "2. Le soir du sextuplé — Le 4 juin 1971, lors d'une victoire 8-0 contre Sedan à Geoffroy-Guichard, un attaquant légendaire de l'ASSE surnommé « la Panthère noire » inscrit 6 buts dans le même match et boucle la saison à 42 buts en Division 1. Quel est son nom ?",
+              hint: "Premier Ballon d'Or africain de l'histoire (1970), attaquant malien mythique des Verts.",
+              accepted: ["salif keita", "salif keïta", "keita", "keïta"]
+            },
+            {
+              question: "3. La nuit de Kiev — Le 17 mars 1976, en quart de finale retour de Coupe d'Europe face au Dynamo Kiev (défaite 2-0 à l'aller), les Verts s'imposent 3-0 après prolongations. Après Hervé Revelli et Jean-Michel Larqué, quel ailier surnommé « l'Ange Vert » inscrit le 3e but libérateur à la 113e minute ?",
+              hint: "Il portait le numéro 7 et sa chevelure bouclée est entrée dans la légende du football français.",
+              accepted: ["dominique rocheteau", "rocheteau"]
+            },
+            {
+              question: "4. Le cauchemar de Glasgow — Lors de la finale de la Coupe des Clubs Champions du 12 mai 1976 à Hampden Park contre le Bayern Munich, Bathenay et Santini touchent les fameux poteaux carrés. Quel joueur du Bayern inscrit l'unique but du match sur coup franc à la 57e minute ?",
+              hint: "Un milieu de terrain allemand surnommé « le Taureau » (prénom Franz).",
+              accepted: ["franz roth", "roth"]
+            },
+            {
+              question: "5. Le code du Sphinx — Déchiffrez en César +3 le nom de famille de l'entraîneur emblématique de l'épopée de 1976, surnommé « le Sphinx » : « K H U E L Q ».",
+              hint: "Reculez chaque lettre de 3 rangs dans l'alphabet (K → H, H → E, U → R...).",
+              accepted: ["herbin", "robert herbin"]
+            },
+            {
+              question: "6. Le bâtisseur du Kop Sud — Au stade Geoffroy-Guichard, la tribune Sud (Kop Sud) porte le nom de l'entraîneur historique qui a offert à l'ASSE ses trois premiers titres de Champion de France (1957, 1964, 1967). Quel est son nom complet ?",
+              hint: "Prénom Jean, nom de famille en 6 lettres commençant par S.",
+              accepted: ["jean snella", "snella"]
+            },
+            {
+              question: "7. Le dernier rempart — Quel gardien de but yougoslave a défendu les cages de l'ASSE de 1972 à 1981 (4 titres de champion, 3 Coupes de France) et a porté le brassard de capitaine lors du titre de 1981 ?",
+              hint: "Prénom Ivan, célèbre pour ses sorties autoritaires et sa grande taille.",
+              accepted: ["ivan curkovic", "curkovic", "ivan ćurković", "ćurković"]
+            },
+            {
+              question: "8. Le verrou final du Chaudron (code à 4 chiffres) — Les deux premiers chiffres sont le numéro du département de la Loire. Les deux derniers chiffres correspondent aux deux derniers chiffres de l'année du 10e et dernier titre de Champion de France de l'ASSE (avec Michel Platini). Quel est ce code ?",
+              hint: "Département de Saint-Étienne (42) suivi des deux derniers chiffres de l'année 1981.",
+              accepted: ["4281", "42 81"]
+            }
+          ]
+        }
+      ],
+
+      "Chanson": [
+        {
+          id: "chanson-1",
+          title: "Le Coffre-Fort du Disquaire",
+          intro: "Dix vinyles rarissimes sont scellés dans la réserve. Retrouvez interprètes, titres cachés et codes musicaux pour déverrouiller la collection.",
+          puzzles: [
+            {
+              question: "1. L'interprète de 1978 — En 1978, un auteur-compositeur-interprète français publie un album qui lance véritablement sa carrière avec un tube évoquant la jeunesse de l'Ouest parisien, peu avant d'incarner Johnny Rockfort dans l'opéra-rock Starmania. Quel est cet interprète ?",
+              hint: "Il a aussi chanté « L'Aziza » et « Tous les cris les S.O.S. ».",
+              accepted: ["daniel balavoine", "balavoine"]
+            },
+            {
+              question: "2. Anagramme opéra-rock — Remettez dans l'ordre ces deux mots pour retrouver le titre d'un chef-d'œuvre de près de 6 minutes sorti en 1975 par le groupe Queen : « O H B A E N I M   Y S P H A R O D ».",
+              hint: "Le titre le plus célèbre de l'album « A Night at the Opera ».",
+              accepted: ["bohemian rhapsody"]
+            },
+            {
+              question: "3. L'histoire d'une chanson — Sortie en 1975 et interprétée par Joe Dassin (sur une musique de Toto Cutugno), cette chanson mêle la nostalgie d'un amour passé, une saison particulière d'Amérique du Nord et une référence à la peintre Marie Laurencin. Quel est son titre ?",
+              hint: "Deux mots désignant un redoux automnal en Amérique du Nord.",
+              accepted: ["l ete indien", "l'ete indien", "l'été indien", "ete indien", "été indien"]
+            },
+            {
+              question: "4. Le clip chiffré — En 1983, Michael Jackson sort un court-métrage musical culte réalisé par John Landis avec des morts-vivants. Déchiffrez le titre de la chanson codé en César +3 : « W K U L O O H U ».",
+              hint: "Reculez chaque lettre de 3 positions dans l'alphabet (W → T, K → H, U → R...).",
+              accepted: ["thriller"]
+            },
+            {
+              question: "5. L'auteur de l'ombre — Quel célèbre auteur-compositeur français a écrit « Pull marine » pour Isabelle Adjani en 1983, mais est surtout entré dans l'histoire pour « La Javanaise » (1963) et « Bonnie and Clyde » (1968) ?",
+              hint: "L'homme à la tête de chou.",
+              accepted: ["serge gainsbourg", "gainsbourg"]
+            },
+            {
+              question: "6. Le dernier mot en Atbash — En 1960, Édith Piaf enregistre son hymne ultime composé par Charles Dumont, où elle affirme assumer tout son passé. Le dernier mot du titre est codé en Atbash (A=Z, B=Y...) : « I R V M ». Donnez le titre complet de cette chanson.",
+              hint: "I→R, R→I, V→E, M→N : le dernier mot est « rien ».",
+              accepted: ["non je ne regrette rien", "non, je ne regrette rien", "je ne regrette rien"]
+            },
+            {
+              question: "7. Le groupe de 1982 — Quel groupe français de new wave a connu son premier immense succès en 1982 avec une chanson rendant hommage au héros de romans d'aventure Bob Morane (créé par Henri Vernes) ?",
+              hint: "Le groupe mené par Nicola Sirkis.",
+              accepted: ["indochine"]
+            },
+            {
+              question: "8. Souvenir de Montmartre — Sortie en 1965 et interprétée par Charles Aznavour (paroles de Jacques Plante), cette chanson raconte les souvenirs nostalgiques d'un peintre âgé repensant à sa jeunesse fauchée et heureuse sur la butte Montmartre. Quel est son titre ?",
+              hint: "Un nom féminin de 6 lettres désignant une vie libre et insouciante d'artiste.",
+              accepted: ["la boheme", "la bohème", "boheme", "bohème"]
+            },
+            {
+              question: "9. L'énigme psychédélique — En 1967, les Beatles publient une chanson dont les initiales des trois noms communs du titre en anglais forment le sigle L.S.D., bien que John Lennon ait affirmé s'être inspiré d'un dessin de son fils Julian. Quel est le titre complet en anglais ?",
+              hint: "Commence par le prénom « Lucy » et évoque le ciel et les diamants.",
+              accepted: ["lucy in the sky with diamonds"]
+            },
+            {
+              question: "10. Le code final du disquaire (4 chiffres) — Les deux premiers chiffres correspondent au nombre présent dans le titre du tube allemand de Nena (1983) évoquant des ballons. Les deux derniers chiffres correspondent au numéro de la mythique route américaine qui donne son titre à un standard rock/blues de 1946 repris par les Rolling Stones. Quel est le code ?",
+              hint: "99 Luftballons (99) + Route 66 (66).",
+              accepted: ["9966", "99 66"]
             }
           ]
         }
@@ -1840,7 +1950,7 @@
                 <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Étape 1A · Univers</span>
                 <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">Choisissez le thème de l'escape game</h2>
               </div>
-              <span class="text-xs text-slate-400">6 thèmes · 26 scénarios au total</span>
+              <span class="text-xs text-slate-400">8 thèmes · 28 scénarios au total</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
