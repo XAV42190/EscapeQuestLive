@@ -2864,50 +2864,6 @@
                         team.connected && s.status === "lobby" ? "border-emerald-500/40" : "border-slate-800"
                       } space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex items-center gap-3">
-                            <span class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-xl">
-                              ${team.avatar}
-                            </span>
-                            <div>
-                              <div class="font-bold text-sm sm:text-base text-white flex items-center gap-2 flex-wrap">
-                                <span>${escapeHtml(team.name)}</span>
-                                <span class="text-[11px] px-2 py-0.5 rounded-full ${
-                                  team.connected
-                                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                                    : "bg-slate-800 text-slate-400"
-                                }">
-                                  ${team.connected ? "● Connecté · En attente de l'ouverture du jeu" : "○ En attente de connexion"}
-                                </span>
-                              </div>
-                              <div class="text-xs text-slate-400">
-                                Joueurs : ${team.members.map(escapeHtml).join(", ")}
-                              </div>
-                            </div>
-                          </div>
-                          ${statusBadge}
-                        </div>
-
-                        <!-- Barre de progression des énigmes -->
-                        <div>
-                          <div class="flex justify-between text-[11px] text-slate-400 mb-1">
-                            <span>Progression : Énigme ${Math.min(team.stageIndex + 1, totalStages)} / ${totalStages}</span>
-                            <span>${team.solved ? "100% complété" : `${progressPct}%`}</span>
-                          </div>
-                          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                            <div
-                              class="h-full rounded-full transition-all duration-500 ${
-                                team.solved
-                                  ? "bg-emerald-400 w-full"
-                                  : team.timedOut
-                                  ? "bg-rose-500"
-                                  : "bg-indigo-500"
-                              }"
-                              style="width: ${team.solved ? 100 : progressPct}%"
-                            ></div>
-                          </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <div class="text-xs text-slate-400">
                             ${
                               team.elapsedSeconds !== null && team.elapsedSeconds !== undefined
@@ -3675,6 +3631,11 @@
       e.preventDefault();
       const teamId = form.getAttribute("data-team-id");
       submitTeamAnswer(teamId, appState.answerInput);
+    });
+
+    // Filet de sécurité global pour éviter qu'une erreur inattendue ne bloque la navigation vers la session
+    window.addEventListener("error", (ev) => {
+      console.error("Erreur runtime détectée :", ev.error || ev.message);
     });
 
     // =========================================================================
