@@ -1120,6 +1120,20 @@
 
     let unsubscribeSession = null;
 
+    function handleRemoteSessionUpdate(remoteData) {
+      if (!remoteData || !remoteData.id) return;
+      appState.session = remoteData;
+      if (appState.selectedTeamId) {
+        const exists = Array.isArray(remoteData.teams) && remoteData.teams.some((t) => t.id === appState.selectedTeamId);
+        if (!exists && remoteData.teams && remoteData.teams[0]) {
+          appState.selectedTeamId = remoteData.teams[0].id;
+        }
+      } else if (remoteData.teams && remoteData.teams[0]) {
+        appState.selectedTeamId = remoteData.teams[0].id;
+      }
+      render();
+    }
+
     function subscribeToSession(sessionId, onUpdate) {
       if (unsubscribeSession) {
         unsubscribeSession();
