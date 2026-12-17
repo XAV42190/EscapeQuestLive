@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EscapeQuest Live — Jeu d'Escape Game Multijoueur</title>
+  <!-- Support installation téléphone (PWA Android & iOS) -->
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EscapeQuest" />
+  <link id="app-favicon" rel="icon" type="image/png" />
+  <link id="app-apple-icon" rel="apple-touch-icon" />
+  <link id="app-manifest" rel="manifest" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,6 +45,15 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <script>
+    // =========================================================================
+    // CONSTANTES DE SYNCHRONISATION & PÉNALITÉ
+    // =========================================================================
+    const BROADCAST_CHANNEL_NAME = "escapequest_live_channel_v3";
+    const MASTER_STORAGE_PREFIX = "escapequest_master_v3_";
+    const TEAM_STORAGE_PREFIX = "escapequest_team_v3_";
+    const POINTER_KEY = "escapequest_active_session_v3";
+    const HINT_PENALTY_SECONDS = 240; // +4 minutes par indice utilisé
+
     // =========================================================================
     // THÈMES (8 THÈMES · 28 SCÉNARIOS)
     // =========================================================================
@@ -954,7 +972,11 @@
       answerFeedback: {},
       soundEnabled: true,
       syncStatus: "local", // "local" | "p2p" | "connecting"
-      peerConnected: false
+      peerConnected: false,
+      voiceListeningTarget: null, // null | "player" | "team-{idx}"
+      deferredInstallPrompt: null,
+      showInstallModal: false,
+      isStandaloneApp: false
     };
 
     // =========================================================================
@@ -1068,6 +1090,311 @@
         }
       } catch (_) {}
       showToast("Copiez le lien manuellement si le navigateur bloque.", "warning");
+    }
+
+    // =========================================================================
+    // SAISIE VOCALE (WEB SPEECH API — JOUEURS & NOMS D'ÉQUIPES)
+    // =========================================================================
+    let activeSpeechRecognition = null;
+
+    function formatSpokenLabel(text) {
+      const cleaned = String(text || "").trim().replace(/[.!?]+$/, "").trim();
+      if (!cleaned) return "";
+      return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+    }
+
+    function stopVoiceInput() {
+      if (activeSpeechRecognition) {
+        try {
+          activeSpeechRecognition.onend = null;
+          activeSpeechRecognition.stop();
+        } catch (_) {}
+        activeSpeechRecognition = null;
+      }
+      if (state.voiceListeningTarget !== null) {
+        state.voiceListeningTarget = null;
+        render();
+      }
+    }
+
+    function toggleVoiceInput(target) {
+      if (state.voiceListeningTarget === target) {
+        stopVoiceInput();
+        return;
+      }
+
+      const SpeechRecognitionAPI =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      if (!SpeechRecognitionAPI) {
+        showToast(
+          "La dictée vocale n'est pas supportée sur ce navigateur (utilisez Chrome, Edge ou Safari récent).",
+          "warning"
+        );
+        return;
+      }
+
+      stopVoiceInput();
+
+      try {
+        const recognition = new SpeechRecognitionAPI();
+        recognition.lang = "fr-FR";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        recognition.continuous = false;
+
+        activeSpeechRecognition = recognition;
+        state.voiceListeningTarget = target;
+        playTone(600, 0.08, "sine");
+        showToast(
+          target === "player"
+            ? "🎙️ Parlez pour dicter un ou plusieurs prénoms..."
+            : "🎙️ Parlez pour dicter le nom de l'équipe...",
+          "info"
+        );
+        render();
+
+        recognition.onresult = (event) => {
+          const transcript =
+            event.results && event.results[0] && event.results[0][0]
+              ? event.results[0][0].transcript
+              : "";
+          const formatted = formatSpokenLabel(transcript);
+          if (!formatted) return;
+
+          if (target === "player") {
+            const input = document.getElementById("player-name-input");
+            // Permet de dicter plusieurs prénoms séparés par "et" ou des virgules
+            const normalizedPlayers = formatted.replace(/\s+et\s+/gi, ", ");
+            if (input) {
+              input.value = normalizedPlayers;
+              addPlayersFromInput();
+              showToast(`🎙️ Ajouté : ${normalizedPlayers}`, "success");
+            }
+          } else if (target.startsWith("team-")) {
+            const idx = Number(target.replace("team-", ""));
+            if (!Number.isNaN(idx)) {
+              updateTeamName(idx, formatted);
+              playTone(680, 0.1, "triangle");
+              showToast(`🎙️ Équipe #${idx + 1} renommée : « ${formatted} »`, "success");
+              render();
+            }
+          }
+        };
+
+        recognition.onerror = (event) => {
+          const err = event && event.error ? event.error : "unknown";
+          if (err === "not-allowed" || err === "service-not-allowed") {
+            showToast("Accès au micro refusé. Autorisez le micro dans votre navigateur.", "error");
+          } else if (err !== "no-speech" && err !== "aborted") {
+            showToast("Impossible de capter la voix. Réessayez.", "warning");
+          }
+        };
+
+        recognition.onend = () => {
+          activeSpeechRecognition = null;
+          state.voiceListeningTarget = null;
+          render();
+        };
+
+        recognition.start();
+      } catch (_) {
+        activeSpeechRecognition = null;
+        state.voiceListeningTarget = null;
+        showToast("Erreur lors du démarrage du micro.", "error");
+        render();
+      }
+    }
+
+    // =========================================================================
+    // INSTALLATION SUR TÉLÉPHONE (PWA, ICÔNE PERSONNALISÉE & MANIFESTE)
+    // =========================================================================
+    function createAppIconBlob(size) {
+      return new Promise((resolve) => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+
+          // Fond arrondi dégradé indigo -> violet -> fuchsia
+          const radius = size * 0.22;
+          const grad = ctx.createLinearGradient(0, 0, size, size);
+          grad.addColorStop(0, "#1e1b4b");
+          grad.addColorStop(0.5, "#4f46e5");
+          grad.addColorStop(1, "#c026d3");
+
+          ctx.beginPath();
+          ctx.moveTo(radius, 0);
+          ctx.lineTo(size - radius, 0);
+          ctx.quadraticCurveTo(size, 0, size, radius);
+          ctx.lineTo(size, size - radius);
+          ctx.quadraticCurveTo(size, size, size - radius, size);
+          ctx.lineTo(radius, size);
+          ctx.quadraticCurveTo(0, size, 0, size - radius);
+          ctx.lineTo(0, radius);
+          ctx.quadraticCurveTo(0, 0, radius, 0);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Halo lumineux subtil au centre
+          const glow = ctx.createRadialGradient(
+            size * 0.5,
+            size * 0.45,
+            size * 0.05,
+            size * 0.5,
+            size * 0.5,
+            size * 0.48
+          );
+          glow.addColorStop(0, "rgba(255, 255, 255, 0.25)");
+          glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, size, size);
+
+          // Anse du cadenas doré
+          ctx.strokeStyle = "#fde68a";
+          ctx.lineWidth = size * 0.075;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(size * 0.5, size * 0.41, size * 0.16, Math.PI, 0, false);
+          ctx.stroke();
+
+          // Corps du cadenas
+          const bodyW = size * 0.48;
+          const bodyH = size * 0.36;
+          const bodyX = (size - bodyW) / 2;
+          const bodyY = size * 0.43;
+          const bodyR = size * 0.08;
+          const lockGrad = ctx.createLinearGradient(bodyX, bodyY, bodyX, bodyY + bodyH);
+          lockGrad.addColorStop(0, "#fef08a");
+          lockGrad.addColorStop(1, "#f59e0b");
+
+          ctx.beginPath();
+          ctx.moveTo(bodyX + bodyR, bodyY);
+          ctx.lineTo(bodyX + bodyW - bodyR, bodyY);
+          ctx.quadraticCurveTo(bodyX + bodyW, bodyY, bodyX + bodyW, bodyY + bodyR);
+          ctx.lineTo(bodyX + bodyW, bodyY + bodyH - bodyR);
+          ctx.quadraticCurveTo(bodyX + bodyW, bodyY + bodyH, bodyX + bodyW - bodyR, bodyY + bodyH);
+          ctx.lineTo(bodyX + bodyR, bodyY + bodyH);
+          ctx.quadraticCurveTo(bodyX, bodyY + bodyH, bodyX, bodyY + bodyH - bodyR);
+          ctx.lineTo(bodyX, bodyY + bodyR);
+          ctx.quadraticCurveTo(bodyX, bodyY, bodyX + bodyR, bodyY);
+          ctx.closePath();
+          ctx.fillStyle = lockGrad;
+          ctx.fill();
+
+          // Serrure centrale
+          ctx.fillStyle = "#1e1b4b";
+          ctx.beginPath();
+          ctx.arc(size * 0.5, bodyY + bodyH * 0.42, size * 0.055, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(size * 0.47, bodyY + bodyH * 0.45);
+          ctx.lineTo(size * 0.53, bodyY + bodyH * 0.45);
+          ctx.lineTo(size * 0.55, bodyY + bodyH * 0.76);
+          ctx.lineTo(size * 0.45, bodyY + bodyH * 0.76);
+          ctx.closePath();
+          ctx.fill();
+
+          // Petit badge "LIVE" en bas
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `900 ${Math.round(size * 0.11)}px Inter, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("ESCAPE", size * 0.5, size * 0.89);
+
+          canvas.toBlob((blob) => resolve(blob), "image/png");
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function initPwaInstallSupport() {
+      // Détecte si déjà lancée en mode application installée
+      state.isStandaloneApp =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        Boolean(window.navigator.standalone);
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        render();
+      });
+
+      window.addEventListener("appinstalled", () => {
+        state.deferredInstallPrompt = null;
+        state.isStandaloneApp = true;
+        state.showInstallModal = false;
+        showToast("EscapeQuest Live a été installée sur votre appareil !", "success");
+        render();
+      });
+
+      // Génère les icônes HD (192x192 et 512x512) et le manifeste dynamique
+      try {
+        const [blob192, blob512] = await Promise.all([
+          createAppIconBlob(192),
+          createAppIconBlob(512)
+        ]);
+        const url192 = blob192 ? URL.createObjectURL(blob192) : null;
+        const url512 = blob512 ? URL.createObjectURL(blob512) : null;
+
+        if (url192) {
+          const fav = document.getElementById("app-favicon");
+          const apple = document.getElementById("app-apple-icon");
+          if (fav) fav.href = url192;
+          if (apple) apple.href = url192;
+        }
+
+        const manifestObj = {
+          name: "EscapeQuest Live — Escape Game",
+          short_name: "EscapeQuest",
+          description: "Jeu d'Escape Game multijoueur temps réel sur téléphone",
+          start_url: window.location.href.split("?")[0],
+          display: "standalone",
+          orientation: "portrait",
+          background_color: "#020617",
+          theme_color: "#4f46e5",
+          icons: [
+            url192 ? { src: url192, sizes: "192x192", type: "image/png", purpose: "any maskable" } : null,
+            url512 ? { src: url512, sizes: "512x512", type: "image/png", purpose: "any maskable" } : null
+          ].filter(Boolean)
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], {
+          type: "application/manifest+json"
+        });
+        const manifestLink = document.getElementById("app-manifest");
+        if (manifestLink) {
+          manifestLink.href = URL.createObjectURL(manifestBlob);
+        }
+      } catch (_) {}
+    }
+
+    async function triggerInstallApp() {
+      if (state.deferredInstallPrompt) {
+        try {
+          state.deferredInstallPrompt.prompt();
+          const choice = await state.deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === "accepted") {
+            state.deferredInstallPrompt = null;
+          }
+          render();
+          return;
+        } catch (_) {}
+      }
+      state.showInstallModal = true;
+      render();
+    }
+
+    function closeInstallModal() {
+      state.showInstallModal = false;
+      render();
     }
 
     // =========================================================================
@@ -1929,6 +2256,13 @@
               <button onclick="toggleSound()" title="Activer/Couper les sons" class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-sm">
                 ${state.soundEnabled ? "🔊" : "🔇"}
               </button>
+              ${
+                !state.isStandaloneApp
+                  ? `<button onclick="triggerInstallApp()" title="Installer l'application sur téléphone" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/40 px-3 py-2 text-xs font-bold text-indigo-200 transition">
+                      📲 Installer
+                    </button>`
+                  : ""
+              }
               ${modeToggleHtml}
             </div>
           </div>
@@ -2055,13 +2389,27 @@
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                id="player-name-input"
-                type="text"
-                placeholder="Prénom du joueur (ou plusieurs séparés par des virgules)"
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); addPlayersFromInput(); }"
-                class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-              />
+              <div class="flex-1 flex gap-2">
+                <input
+                  id="player-name-input"
+                  type="text"
+                  placeholder="Prénom du joueur (ou plusieurs séparés par des virgules)"
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); addPlayersFromInput(); }"
+                  class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onclick="toggleVoiceInput('player')"
+                  title="Dicter le nom du joueur à la voix"
+                  class="shrink-0 rounded-xl px-4 py-3 text-sm font-bold border transition ${
+                    state.voiceListeningTarget === "player"
+                      ? "bg-rose-600 border-rose-400 text-white animate-pulse shadow-lg shadow-rose-600/30"
+                      : "bg-slate-900 hover:bg-slate-800 border-slate-700 text-indigo-300"
+                  }"
+                >
+                  ${state.voiceListeningTarget === "player" ? "⏹️ Écoute..." : "🎤"}
+                </button>
+              </div>
               <button onclick="addPlayersFromInput()" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition">
                 + Ajouter
               </button>
@@ -2105,6 +2453,18 @@
                         oninput="updateTeamName(${idx}, this.value)"
                         class="w-full bg-transparent text-sm font-semibold text-white focus:outline-none"
                       />
+                      <button
+                        type="button"
+                        onclick="toggleVoiceInput('team-${idx}')"
+                        title="Dicter le nom de l'équipe #${idx + 1}"
+                        class="shrink-0 rounded-lg px-2 py-1 text-xs font-bold transition ${
+                          state.voiceListeningTarget === `team-${idx}`
+                            ? "bg-rose-600 text-white animate-pulse"
+                            : "bg-slate-800 hover:bg-slate-700 text-indigo-300"
+                        }"
+                      >
+                        ${state.voiceListeningTarget === `team-${idx}` ? "⏹️" : "🎤"}
+                      </button>
                     </div>
                   `;
                 }).join("")}
@@ -2141,6 +2501,18 @@
                             aria-label="Nom de l'équipe ${idx + 1}"
                             class="flex-1 rounded-lg bg-slate-950/80 border border-slate-700 focus:border-indigo-400 px-2.5 py-1.5 text-sm font-extrabold text-white focus:outline-none"
                           />
+                          <button
+                            type="button"
+                            onclick="toggleVoiceInput('team-${idx}')"
+                            title="Dicter le nom de l'équipe #${idx + 1}"
+                            class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                              state.voiceListeningTarget === `team-${idx}`
+                                ? "bg-rose-600 text-white animate-pulse"
+                                : "bg-slate-800 hover:bg-slate-700 text-indigo-300"
+                            }"
+                          >
+                            ${state.voiceListeningTarget === `team-${idx}` ? "⏹️" : "🎤"}
+                          </button>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
                           ${team.members
@@ -2631,9 +3003,9 @@
               }
 
               ${
-                isHintUnlocked && isHintRevealed
-                  ? `<div class="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-4 text-sm text-amber-100 leading-relaxed">
-                      <span class="font-extrabold text-amber-300">💡 Indice :</span> ${escapeHtml(puzzle.hint)}
+                isHintRevealed
+                  ? `<div class="rounded-2xl bg-indigo-950/70 border border-indigo-400/40 p-4 text-xs sm:text-sm text-indigo-100 leading-relaxed">
+                      <strong class="text-amber-300">💡 Indice :</strong> ${escapeHtml(puzzle.hint)}
                     </div>`
                   : ""
               }
@@ -2658,11 +3030,42 @@
         mainContent = renderCreatorSetup();
       }
 
+      const installModalHtml = state.showInstallModal
+        ? `<div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeInstallModal()">
+            <div class="glass-card max-w-md w-full rounded-3xl p-6 space-y-5 border-indigo-500/40 shadow-2xl">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 flex items-center justify-center text-2xl shadow-lg">🔐</div>
+                  <div>
+                    <h3 class="text-lg font-black text-white">Installer EscapeQuest Live</h3>
+                    <p class="text-xs text-slate-400">Accès direct sur l'écran d'accueil avec icône</p>
+                  </div>
+                </div>
+                <button onclick="closeInstallModal()" class="text-slate-400 hover:text-white text-xl font-bold px-2">×</button>
+              </div>
+              <div class="space-y-3 text-xs sm:text-sm text-slate-200">
+                <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-1">
+                  <div class="font-extrabold text-indigo-300">📱 Sur iPhone / iPad (Safari)</div>
+                  <p class="text-slate-300 leading-relaxed">Appuyez sur le bouton <strong>Partager</strong> (carré avec flèche vers le haut) puis sélectionnez <strong>« Sur l'écran d'accueil »</strong> et validez.</p>
+                </div>
+                <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-1">
+                  <div class="font-extrabold text-emerald-300">🤖 Sur Android (Chrome)</div>
+                  <p class="text-slate-300 leading-relaxed">Appuyez sur le menu <strong>⋮</strong> en haut à droite puis sélectionnez <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.</p>
+                </div>
+              </div>
+              <button onclick="closeInstallModal()" class="w-full rounded-2xl bg-indigo-600 hover:bg-indigo-500 py-3 text-sm font-black text-white transition">
+                Compris !
+              </button>
+            </div>
+          </div>`
+        : "";
+
       root.innerHTML = `
         ${renderHeader()}
         <main class="max-w-6xl mx-auto px-4 py-6 sm:py-8">
           ${mainContent}
         </main>
+        ${installModalHtml}
       `;
     }
 
@@ -2728,11 +3131,15 @@
     window.cancelHintConfirm = cancelHintConfirm;
     window.confirmUnlockHint = confirmUnlockHint;
     window.submitPuzzleAnswer = submitPuzzleAnswer;
+    window.toggleVoiceInput = toggleVoiceInput;
+    window.triggerInstallApp = triggerInstallApp;
+    window.closeInstallModal = closeInstallModal;
 
     // =========================================================================
     // INITIALISATION AU CHARGEMENT
     // =========================================================================
     function bootstrap() {
+      initPwaInstallSupport();
       const params = new URLSearchParams(window.location.search);
       const sParam = params.get("s") || params.get("session");
       const tParam = params.get("t") || params.get("team");
