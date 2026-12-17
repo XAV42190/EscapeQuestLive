@@ -67,111 +67,136 @@
       "Noël": [
         {
           id: "noel-1",
-          title: "Le Train du Pôle Nord",
-          intro: "L'horloge de la gare du Pôle Nord s'est arrêtée à 23h55. Résolvez les 3 énigmes pour relancer le train avant minuit.",
+          title: "Le Code du Traîneau 24-B",
+          intro: "Le système de navigation du Pôle Nord est verrouillé par un protocole cryptographique. Déchiffrez les 4 verrous avant le décollage.",
           puzzles: [
             {
-              question: "Combien de rennes tirent officiellement le traîneau du Père Noël dans la chanson classique (sans compter Rodolphe) ?",
-              hint: "Ils sont huit sur la chanson traditionnelle.",
-              accepted: ["8", "huit"]
+              question: "Un lutin a chiffré le mot de passe en décalant chaque lettre de 3 rangs vers la droite dans l'alphabet (A→D, B→E). Le message intercepté est : KLYHU. Quel est le mot original ?",
+              hint: "Reculez chaque lettre de 3 rangs dans l'alphabet (K→H, L→I...).",
+              accepted: ["hiver", "l'hiver", "l hiver"]
             },
             {
-              question: "Quel mois célèbre-t-on Noël dans la majorité des pays ?",
-              hint: "C'est le douzième mois de l'année.",
-              accepted: ["decembre", "décembre", "12"]
+              question: "Dans l'atelier, un lot de cadeaux pèse au total 24 kg. Un gros colis pèse autant que 3 petits colis. Si ce lot contient 2 gros colis et 6 petits colis, combien pèse un gros colis (en kg) ?",
+              hint: "Exprimez tout en petits colis : 2 gros colis valent 6 petits colis, soit 12 petits colis au total pour 24 kg.",
+              accepted: ["6", "6 kg", "6kg", "six"]
             },
             {
-              question: "Quel est le code final (3 chiffres) : (25 × 2) + 50 ?",
-              hint: "50 + 50...",
-              accepted: ["100"]
+              question: "En 1843, quel écrivain britannique a publié « Un chant de Noël » (A Christmas Carol), donnant naissance au célèbre avare Ebenezer Scrooge ? (Nom de famille)",
+              hint: "Il est aussi l'auteur d'Oliver Twist.",
+              accepted: ["dickens", "charles dickens"]
+            },
+            {
+              question: "Convertissez chaque lettre du mot NOEL en sa position dans l'alphabet (A=1, B=2... Z=26), puis additionnez les quatre nombres obtenus pour obtenir le code final.",
+              hint: "N=14, O=15, E=5, L=12.",
+              accepted: ["46", "quarante-six", "quarante six"]
             }
           ]
         },
         {
           id: "noel-2",
-          title: "La Fabrique de Jouets Verrouillée",
-          intro: "Les automates se sont mis en pause. Débloquez les 3 épreuves de l'atelier.",
+          title: "L'Horloge de l'Avent",
+          intro: "Le mécanisme secret de la tour de glace s'est figé. Résolvez les 4 mécanismes de niveau expert pour relancer les aiguilles.",
           puzzles: [
             {
-              question: "Quel objet glacé fond au soleil mais sert souvent à décorer l'hiver ?",
-              hint: "On l'appelle un bonhomme de...",
-              accepted: ["neige", "la neige"]
+              question: "Sur un cadran givré apparaît la suite logique : 2, 6, 12, 20, 30, ?. Quel nombre complète cette séquence ?",
+              hint: "Observez l'écart entre chaque nombre : +4, +6, +8, +10...",
+              accepted: ["42", "quarante-deux", "quarante deux"]
             },
             {
-              question: "Combien de jours dure généralement l'Avent sur un calendrier classique ?",
-              hint: "Vingt-quatre jours avant Noël.",
-              accepted: ["24", "vingt-quatre", "vingt quatre"]
+              question: "Dans la tradition provençale du réveillon de Noël, combien de desserts différents composent exactement le repas du Gros Souper ?",
+              hint: "Un nombre symbolique lié à la Cène (compris entre 10 et 15).",
+              accepted: ["13", "treize"]
             },
             {
-              question: "Quel est le contraire de 'fermer' au pluriel (à la 3e personne) ?",
-              hint: "Les cadeaux s'...",
-              accepted: ["ouvrent"]
+              question: "Un parchemin porte ces 9 lettres mélangées : G I U R A L D N E. Remettez-les dans l'ordre pour trouver un élément lumineux du sapin.",
+              hint: "Elle s'enroule autour des branches et commence par G.",
+              accepted: ["guirlande", "la guirlande", "une guirlande"]
+            },
+            {
+              question: "Si le 25 décembre tombe un vendredi, quel jour de la semaine tombera le 1er janvier de l'année suivante ?",
+              hint: "Décembre compte 31 jours : comptez exactement 7 jours après le 25 décembre.",
+              accepted: ["vendredi"]
             }
           ]
         },
         {
           id: "noel-3",
-          title: "Le Secret des Lutins",
-          intro: "Les lutins ont caché la clé du coffre de friandises. Trouvez les 3 réponses.",
+          title: "Le Grimoire des Lutins",
+          intro: "Les archives secrètes de Laponie ont été brouillées. Décodez les 4 pages du grimoire pour libérer la salle des cadeaux.",
           puzzles: [
             {
-              question: "Quelle boisson chaude épicée accompagne souvent les marchés de Noël ?",
-              hint: "Chocolat chaud ou vin chaud.",
-              accepted: ["chocolat chaud", "chocolat", "vin chaud"]
+              question: "Quelle ville de Finlande, située sur le cercle polaire arctique, est officiellement reconnue comme la ville natale du Père Noël ?",
+              hint: "Capitale de la Laponie finlandaise, son nom commence par R.",
+              accepted: ["rovaniemi"]
             },
             {
-              question: "Si 3 lutins emballent 3 cadeaux en 3 minutes, combien faut-il de minutes à 6 lutins pour 6 cadeaux ?",
-              hint: "Chaque lutin garde le même rythme de 3 minutes.",
-              accepted: ["3", "trois"]
+              question: "Dans un sac opaque se trouvent 7 boules rouges, 5 dorées et 4 argentées. Quel est le nombre MINIMUM de boules à tirer les yeux fermés pour être ABSOLUMENT certain d'avoir au moins 2 boules de la même couleur ?",
+              hint: "Dans le pire des cas, les 3 premières boules tirées sont toutes de couleurs différentes.",
+              accepted: ["4", "quatre"]
             },
             {
-              question: "Quel astre brille souvent tout en haut du sapin ?",
-              hint: "Elle scintille dans le ciel nocturne.",
-              accepted: ["etoile", "étoile", "une etoile", "une étoile"]
+              question: "Avec le code miroir Atbash (A=Z, B=Y, C=X, D=W...), déchiffrez le mot suivant : H Z K R M.",
+              hint: "La 8e lettre (H) devient la 8e en partant de la fin (S), Z devient A...",
+              accepted: ["sapin", "le sapin", "un sapin"]
+            },
+            {
+              question: "Un lutin range des boîtes. S'il les empile par 2, il en reste 1. Par 3, il en reste 1. Par 4, il en reste 1. Quel est le plus petit nombre supérieur à 1 de boîtes qu'il peut posséder ?",
+              hint: "Cherchez le plus petit multiple commun de 2, 3 et 4, puis ajoutez 1.",
+              accepted: ["13", "treize"]
             }
           ]
         },
         {
           id: "noel-4",
-          title: "Tempête sur le Village Givré",
-          intro: "Une bourrasque a coupé le courant du village. Rétablissez la liaison en 3 étapes.",
+          title: "Tempête sur l'Observatoire Boréal",
+          intro: "Le blizzard a coupé les transmissions satellites. Résolvez les 4 énigmes pour rétablir le signal du Pôle.",
           puzzles: [
             {
-              question: "Quelle saison commence officiellement autour du 21 décembre dans l'hémisphère nord ?",
-              hint: "Il fait froid et les journées sont courtes.",
-              accepted: ["hiver", "l'hiver"]
+              question: "Comment appelle-t-on précisément le phénomène astronomique qui marque, autour du 21 décembre, la nuit la plus longue de l'année dans l'hémisphère nord ?",
+              hint: "Le mot commence par S (à ne pas confondre avec l'équinoxe).",
+              accepted: ["solstice", "solstice d'hiver", "solstice d hiver", "le solstice", "le solstice d'hiver", "le solstice d hiver"]
             },
             {
-              question: "Quel animal blanc polaire est célèbre pour vivre sur la banquise ?",
-              hint: "Un grand mammifère carnivore.",
-              accepted: ["ours polaire", "ours", "ours blanc"]
+              question: "Calculez le résultat en chiffres arabes de cette inscription gravée sur la porte blindée : XXIV × III − XII.",
+              hint: "XXIV = 24, III = 3, XII = 12.",
+              accepted: ["60", "soixante"]
             },
             {
-              question: "Quel nombre complète la suite : 3, 6, 12, 24, ?",
-              hint: "On multiplie par 2 à chaque étape.",
-              accepted: ["48"]
+              question: "Trois rennes (Tornade, Comète et Éclair) arrivent à la mangeoire. Comète n'est pas premier. Éclair arrive juste avant Tornade. Qui arrive en dernier ?",
+              hint: "Comme Comète ne peut pas être 1er et que le duo Éclair-Tornade se suit, un seul ordre est possible.",
+              accepted: ["comete", "comète"]
+            },
+            {
+              question: "Quel compositeur russe a écrit la musique du célèbre ballet de Noël « Casse-Noisette » ? (Nom de famille)",
+              hint: "Il a aussi composé Le Lac des cygnes.",
+              accepted: ["tchaikovski", "tchaïkovski", "tchaikovsky", "tchaïkovsky"]
             }
           ]
         },
         {
           id: "noel-5",
-          title: "La Lettre Perdue du 24 Décembre",
-          intro: "La dernière lettre d'un enfant est coincée dans la cheminée. Déchiffrez les 3 indices.",
+          title: "Le Coffre du 24 Décembre",
+          intro: "Le coffre-fort de la salle des courriers contient la liste secrète. Percez ses 4 sécurités de niveau expert.",
           puzzles: [
             {
-              question: "Par où le Père Noël passe-t-il traditionnellement dans les contes ?",
-              hint: "Là où s'élève la fumée du foyer.",
-              accepted: ["cheminee", "cheminée", "la cheminee", "la cheminée"]
+              question: "Prenez la première lettre de chaque mot de cette phrase : « Étoiles Hivernales Cachent Un Bonheur », puis lisez le mot obtenu à l'ENVERS !",
+              hint: "Les initiales donnent E-H-C-U-B...",
+              accepted: ["buche", "bûche", "la buche", "la bûche", "une buche", "une bûche"]
             },
             {
-              question: "Quelle couleur rouge vif est emblématique du costume du Père Noël ?",
-              hint: "C'est la couleur des fraises.",
-              accepted: ["rouge", "le rouge"]
+              question: "Un sapin et son étoile coûtent ensemble 110 €. Le sapin coûte exactement 100 € de plus que l'étoile. Combien coûte l'étoile (en euros) ?",
+              hint: "Attention au piège ! Si l'étoile coûtait 10 €, le sapin coûterait 110 € et le total ferait 120 €.",
+              accepted: ["5", "5 euros", "5€", "5 €", "cinq"]
             },
             {
-              question: "Combien font 12 mois + 12 jours en nombre total de jours si 1 mois = 30 jours ?",
-              hint: "(12 × 30) + 12.",
-              accepted: ["372"]
+              question: "En quelle année exacte a eu lieu la célèbre « Trêve de Noël » dans les tranchées de la Première Guerre mondiale ?",
+              hint: "Dès le premier hiver du conflit.",
+              accepted: ["1914"]
+            },
+            {
+              question: "Trouvez le nombre manquant dans cette célèbre suite gravée sur le cadenas : 1, 1, 2, 3, 5, 8, 13, 21, ?",
+              hint: "Suite de Fibonacci : chaque terme est la somme des deux précédents.",
+              accepted: ["34", "trente-quatre", "trente quatre"]
             }
           ]
         }
@@ -179,111 +204,136 @@
       "Foot": [
         {
           id: "foot-1",
-          title: "Le Vestiaire de la Finale",
-          intro: "La porte du terrain est verrouillée avant le coup d'envoi. Résolvez les 3 énigmes.",
+          title: "Le Vestiaire Scellé de la Finale",
+          intro: "Le coup d'envoi est imminent mais la porte blindée du tunnel est bloquée. Déchiffrez les 4 codes tactiques.",
           puzzles: [
             {
-              question: "Combien de joueurs aligne officiellement une équipe de football sur le terrain ?",
-              hint: "Un gardien et dix joueurs de champ.",
-              accepted: ["11", "onze"]
+              question: "Quel est le seul gardien de but de l'histoire à avoir remporté le Ballon d'Or (en 1963) ? (Nom de famille)",
+              hint: "Surnommé « L'Araignée noire », international soviétique.",
+              accepted: ["yachine", "lev yachine", "yashin", "lev yashin"]
             },
             {
-              question: "Quelle carton l'arbitre sort-il pour une exclusion définitive ?",
-              hint: "L'autre couleur après le carton jaune.",
-              accepted: ["rouge", "carton rouge"]
+              question: "Dans un groupe de 4 équipes où chaque équipe affronte toutes les autres exactement une fois (aller simple), combien de matchs sont disputés au total dans ce groupe ?",
+              hint: "Pensez au nombre de paires possibles parmi 4 équipes : (4 × 3) / 2.",
+              accepted: ["6", "six"]
             },
             {
-              question: "Combien de minutes dure un match réglementaire (hors arrêts de jeu et prolongations) ?",
-              hint: "Deux mi-temps de 45 minutes.",
-              accepted: ["90"]
+              question: "Une équipe a disputé 10 matchs (victoire = 3 pts, nul = 1 pt, défaite = 0 pt). Elle a subi exactement 2 défaites et totalise 20 points. Combien de matchs a-t-elle gagnés ?",
+              hint: "Il reste 8 matchs (victoires + nuls) pour 20 points : 3V + N = 20 et V + N = 8.",
+              accepted: ["6", "six"]
+            },
+            {
+              question: "Le coach a codé un poste clé en décalant chaque lettre de 2 rangs vers la droite (A→C, B→D) : C K N K G T. Quel est ce poste ?",
+              hint: "Reculez chaque lettre de 2 rangs : C→A, K→I, N→L...",
+              accepted: ["ailier", "un ailier", "l'ailier", "l ailier"]
             }
           ]
         },
         {
           id: "foot-2",
           title: "Le Coffre du Ballon d'Or",
-          intro: "Le trophée est enfermé dans la salle des archives. Trouvez les 3 mots de passe.",
+          intro: "Le trophée a disparu dans la salle des archives. Résolvez les 4 énigmes d'experts pour ouvrir le coffre.",
           puzzles: [
             {
-              question: "Quel joueur a le droit de toucher le ballon avec les mains dans sa surface ?",
-              hint: "Il porte généralement des gants.",
-              accepted: ["gardien", "le gardien", "gardien de but"]
+              question: "Quel pays a organisé et remporté la toute première Coupe du Monde de football en 1930 ?",
+              hint: "La Celeste, en Amérique du Sud.",
+              accepted: ["uruguay", "l'uruguay", "l uruguay"]
             },
             {
-              question: "Comment appelle-t-on un coup de pied direct depuis le point à 11 mètres ?",
-              hint: "Un face-à-face avec le gardien.",
-              accepted: ["penalty", "penalti", "un penalty"]
+              question: "Quelle est la distance réglementaire exacte en mètres (avec deux décimales, ex. X,XX) entre le ballon et le mur de défenseurs lors d'un coup franc ?",
+              hint: "Cela correspond exactement à 10 yards britanniques.",
+              accepted: ["9 15", "9 15 m", "9 15m", "9 15 metres", "9 15 mètres"]
             },
             {
-              question: "Quel pays a remporté la Coupe du Monde 1998 en France ?",
-              hint: "Les Bleus.",
-              accepted: ["france", "la france"]
+              question: "Déchiffrez cet anagramme pour trouver un geste technique mythique sur penalty : A P N A N K E.",
+              hint: "Une balle piquée au centre du but, popularisée en 1976.",
+              accepted: ["panenka", "une panenka", "la panenka"]
+            },
+            {
+              question: "Additionnez le nombre de Coupes du Monde remportées par le Brésil (record absolu) et le nombre total de joueurs titulaires sur le terrain pour DEUX équipes réunies.",
+              hint: "5 étoiles brésiliennes + 22 titulaires.",
+              accepted: ["27", "vingt-sept", "vingt sept"]
             }
           ]
         },
         {
           id: "foot-3",
           title: "Tactique dans les Arrêts de Jeu",
-          intro: "Le coach a laissé un message codé sur le tableau tactique. Décodez les 3 étapes.",
+          intro: "Le tableau tactique cache une combinaison secrète. Seule une équipe stratège pourra décoder les 4 étapes.",
           puzzles: [
             {
-              question: "Quelle est la forme géométrique classique des motifs d'un ballon de football traditionnel ?",
-              hint: "À six côtés (et cinq côtés noirs).",
-              accepted: ["hexagone", "pentagone"]
+              question: "Quel club détient le record absolu du plus grand nombre de Ligues des Champions (C1) remportées ? (Nom complet)",
+              hint: "Le géant espagnol de la capitale.",
+              accepted: ["real madrid", "le real madrid", "real"]
             },
             {
-              question: "Combien de buts marque-t-on lors d'un 'coup du chapeau' (hat-trick) ?",
-              hint: "Trois buts par le même joueur.",
-              accepted: ["3", "trois"]
+              question: "Dans une formation en 4-3-3, le gardien porte le 1. Multipliez la somme des numéros des 3 attaquants (7, 9 et 11) par le nombre de défenseurs, puis retirez le numéro du gardien. Quel nombre obtenez-vous ?",
+              hint: "(7 + 9 + 11) × 4 − 1.",
+              accepted: ["107"]
             },
             {
-              question: "Comment nomme-t-on une passe décisive ou l'action de marquer dans la lucarne ?",
-              hint: "Le coin supérieur du but.",
-              accepted: ["lucarne", "la lucarne"]
+              question: "Sur quelle remise en jeu un joueur ne peut-il JAMAIS être sanctionné d'une position de hors-jeu ? (Donnez l'une des trois possibles)",
+              hint: "Pensez à la remise en jeu à la main sur le côté, au coin du terrain ou au dégagement aux 6 mètres.",
+              accepted: ["touche", "la touche", "rentree de touche", "rentrée de touche", "corner", "le corner", "coup de pied de but", "six metres", "six mètres", "6 metres", "6 mètres"]
+            },
+            {
+              question: "Lors d'une séance de tirs au but (série de 5), l'équipe A a marqué ses 3 premiers tirs et raté le 4e. L'équipe B a raté ses 2 premiers tirs et marqué le 3e. Si B rate son 4e tir, combien de tirs au total auront été frappés au moment où la séance s'arrête ?",
+              hint: "Après le 4e tir raté de B, le score est de 3-1 avec un seul tir restant pour B : le match s'arrête immédiatement.",
+              accepted: ["8", "huit"]
             }
           ]
         },
         {
           id: "foot-4",
-          title: "Le Stade sous les Projecteurs",
-          intro: "Les projecteurs s'éteignent un à un. Répondez aux 3 questions pour rallumer le stade.",
+          title: "Le Stade sous Haute Tension",
+          intro: "Les projecteurs du stade se sont coupés avant la prolongation. Rétablissez les 4 disjoncteurs.",
           puzzles: [
             {
-              question: "Quelle est la couleur principale de la pelouse d'un stade ?",
-              hint: "Comme l'herbe fraîche.",
-              accepted: ["vert", "verte"]
+              question: "Dans quelle capitale sud-américaine se situe le mythique stade de « La Bombonera » (antre de Boca Juniors) ?",
+              hint: "Capitale de l'Argentine.",
+              accepted: ["buenos aires", "buenos-aires"]
             },
             {
-              question: "Quel geste célèbre l'arbitre pour signaler le centre du terrain après un but ?",
-              hint: "Il désigne le rond central.",
-              accepted: ["centre", "but", "engagement"]
+              question: "Un match avec prolongations dure 90 min + 30 min. L'arbitre ajoute 4 min en 1re mi-temps, 6 min en 2e mi-temps, 2 min en 1re prolongation et 3 min en 2e prolongation. Quelle est la durée totale jouée (en minutes) ?",
+              hint: "120 minutes + la somme de tous les temps additionnels.",
+              accepted: ["135", "135 min", "135 minutes"]
             },
             {
-              question: "Combien y a-t-il de mi-temps dans un match standard ?",
-              hint: "Première et deuxième.",
-              accepted: ["2", "deux"]
+              question: "Quel attaquant français détient toujours le record du plus grand nombre de buts inscrits sur UNE SEULE Coupe du Monde (13 buts en 1958) ? (Nom de famille)",
+              hint: "Son prénom était Just.",
+              accepted: ["fontaine", "just fontaine"]
+            },
+            {
+              question: "Additionnez la position alphabétique (A=1... Z=26) des trois lettres du mot BUT, puis multipliez le résultat par 11.",
+              hint: "B=2, U=21, T=20 → 43 × 11.",
+              accepted: ["473"]
             }
           ]
         },
         {
           id: "foot-5",
-          title: "La Séance des Tirs au But",
-          intro: "Égalité parfaite à la 120e minute. Résolvez les 3 épreuves finales.",
+          title: "Le Dossier Secret du Mercato",
+          intro: "Le contrat du transfert du siècle est bloqué dans le coffre du président. Résolvez les 4 verrous.",
           puzzles: [
             {
-              question: "Combien de tireurs compose généralement la première série de tirs au but par équipe ?",
-              hint: "Cinq tireurs désignés.",
-              accepted: ["5", "cinq"]
+              question: "Quel footballeur légendaire était surnommé « El Pibe de Oro » (le gamin en or) ? (Nom de famille)",
+              hint: "Numéro 10 argentin champion du monde 1986.",
+              accepted: ["maradona", "diego maradona"]
             },
             {
-              question: "Comment appelle-t-on le montant vertical ou horizontal qui encadre le but ?",
-              hint: "Un poteau ou la barre transversale.",
-              accepted: ["poteau", "barre", "transversale"]
+              question: "Dans un tournoi à élimination directe réunissant 64 équipes (sans match pour la 3e place), combien de matchs faut-il jouer au total pour désigner le vainqueur ?",
+              hint: "Chaque match élimine exactement une équipe : pour qu'il n'en reste qu'une sur 64...",
+              accepted: ["63", "soixante-trois", "soixante trois"]
             },
             {
-              question: "Quel mot désigne une victoire sans encaisser de but ?",
-              hint: "Expression anglaise très connue : clean...",
-              accepted: ["clean sheet", "cleansheet", "invaincu"]
+              question: "Remettez ces 7 lettres dans l'ordre pour trouver une zone décisive du terrain : R E C A F U S.",
+              hint: "... de réparation !",
+              accepted: ["surface", "la surface"]
+            },
+            {
+              question: "Un club vend un joueur 80 M€. Il doit reverser exactement 15 % de la somme au club formateur. Combien de millions d'euros conserve-t-il ?",
+              hint: "10 % de 80 font 8, 5 % font 4 → retirez 12 à 80.",
+              accepted: ["68", "68 m", "68m", "68 millions"]
             }
           ]
         }
@@ -291,111 +341,136 @@
       "Musique": [
         {
           id: "musique-1",
-          title: "Le Studio d'Enregistrement Secret",
-          intro: "La porte du studio A est bloquée. Trouvez les 3 clés musicales.",
+          title: "Le Studio Analogique Verrouillé",
+          intro: "La bande master a été mise sous clé dans le studio A. Déchiffrez les 4 fréquences secrètes.",
           puzzles: [
             {
-              question: "Quelle est la première note de la gamme do-ré-mi-fa-sol-la-si ?",
-              hint: "Elle commence par D.",
-              accepted: ["do"]
+              question: "Dans la notation musicale anglo-saxonne (A, B, C, D, E, F, G), à quelle note française correspond la lettre « B » ?",
+              hint: "La lettre A correspond au La.",
+              accepted: ["si"]
             },
             {
-              question: "Combien de touches blanches et noires comporte approximativement un piano standard de concert ?",
-              hint: "Un nombre proche de 88.",
-              accepted: ["88"]
+              question: "La note « La 3 » du diapason vibre à 440 Hz. Chaque fois que l'on monte d'une octave, la fréquence double. Quelle est la fréquence en Hz du « La 5 » (deux octaves au-dessus) ?",
+              hint: "440 × 2 = 880 Hz (La 4), puis encore × 2.",
+              accepted: ["1760", "1760 hz", "1760hz"]
             },
             {
-              question: "Quel instrument à cordes pincées possède généralement 6 cordes et une caisse de résonance ?",
-              hint: "Acoustique ou électrique.",
-              accepted: ["guitare", "la guitare"]
+              question: "Quel album mythique de Pink Floyd (1973) arbore sur sa pochette un prisme décomposant un rayon lumineux en arc-en-ciel ?",
+              hint: "Titre anglais signifiant « La face cachée de la Lune ».",
+              accepted: ["the dark side of the moon", "dark side of the moon"]
+            },
+            {
+              question: "Déchiffrez ce terme musical italien codé en César +4 (A→E, B→F) : X I Q T S.",
+              hint: "Reculez chaque lettre de 4 rangs dans l'alphabet (X→T, I→E...).",
+              accepted: ["tempo", "le tempo"]
             }
           ]
         },
         {
           id: "musique-2",
-          title: "La Partition Perdue du Maestro",
-          intro: "Le chef d'orchestre a besoin des 3 indices pour ouvrir le pupitre.",
+          title: "La Partition Cryptée du Maestro",
+          intro: "Le pupitre de l'opéra ne s'ouvre qu'aux oreilles absolues et aux esprits logiques. 4 mesures à décoder.",
           puzzles: [
             {
-              question: "Comment appelle-t-on l'ensemble des 5 lignes horizontales où l'on écrit les notes ?",
-              hint: "Cela commence par P.",
-              accepted: ["portee", "portée", "la portee", "la portée"]
+              question: "Dans une mesure en 4/4, combien de doubles-croches faut-il au total pour remplir exactement une mesure complète ?",
+              hint: "Une noire vaut 4 doubles-croches, et la mesure compte 4 noires.",
+              accepted: ["16", "seize"]
             },
             {
-              question: "Quel instrument à percussion se joue avec des baguettes sur des fûts et des cymbales ?",
-              hint: "Le cœur du rythme en rock et jazz.",
-              accepted: ["batterie", "la batterie"]
+              question: "Quel compositeur autrichien est l'auteur de « La Flûte enchantée » et du « Requiem » (disparu en 1791 à 35 ans) ? (Nom de famille)",
+              hint: "Wolfgang Amadeus...",
+              accepted: ["mozart", "wolfgang amadeus mozart"]
             },
             {
-              question: "Quelle note suit 'la' dans la gamme ?",
-              hint: "La septième note.",
-              accepted: ["si"]
+              question: "Sur un piano, combien de demi-tons séparent exactement une note de son octave supérieure (ex. d'un Do au Do suivant) ?",
+              hint: "Comptez toutes les touches blanches et noires avant de retomber sur la même note.",
+              accepted: ["12", "douze"]
+            },
+            {
+              question: "Remettez ces 11 lettres dans l'ordre pour trouver un instrument à cordes frottées de l'orchestre : C E L O N V I L O E L.",
+              hint: "Plus grand que le violon, il se joue assis entre les jambes.",
+              accepted: ["violoncelle", "le violoncelle", "un violoncelle"]
             }
           ]
         },
         {
           id: "musique-3",
-          title: "Fréquence Nocturne FM",
-          intro: "Une radio mystérieuse émet un signal crypté. Déchiffrez les 3 étapes.",
+          title: "Fréquence Pirate 108.4 FM",
+          intro: "Une station clandestine émet un code en boucle. Déchiffrez les 4 pistes audio.",
           puzzles: [
             {
-              question: "Quelle unité mesure la fréquence d'un son (ex. 440 ...) ?",
-              hint: "Symbole Hz.",
-              accepted: ["hertz", "hz"]
+              question: "Quel est le nom du luthier italien le plus célèbre de l'histoire (Crémone, XVIIe-XVIIIe siècle), dont les violons valent plusieurs millions d'euros ?",
+              hint: "Son nom latinisé se termine en -us.",
+              accepted: ["stradivarius", "stradivari", "antonio stradivari"]
             },
             {
-              question: "Quel terme musical indique de jouer doucement ?",
-              hint: "En italien, opposé de forte.",
-              accepted: ["piano"]
+              question: "Un morceau électronique tourne à exactement 120 BPM (battements par minute). S'il dure 3 minutes et 30 secondes, combien de battements comporte-t-il au total ?",
+              hint: "Multipliez 120 par 3,5.",
+              accepted: ["420"]
             },
             {
-              question: "Combien de croches valent une noire ?",
-              hint: "Deux croches = une noire.",
-              accepted: ["2", "deux"]
+              question: "Quelles sont les trois notes qui composent l'accord parfait de Do majeur ? (Écrivez-les séparées par un espace)",
+              hint: "La 1re, la 3e et la 5e note de la gamme de Do.",
+              accepted: ["do mi sol"]
+            },
+            {
+              question: "Déchiffrez ce genre musical codé en miroir Atbash (A=Z, B=Y, C=X...) : Q Z A A.",
+              hint: "Q correspond à J, Z à A, et A à Z...",
+              accepted: ["jazz", "le jazz"]
             }
           ]
         },
         {
           id: "musique-4",
-          title: "Les Coulisses du Festival",
-          intro: "Le badge VIP est verrouillé par un code à 3 réponses.",
+          title: "Backstage Interdit",
+          intro: "Le coffre des pass VIP est verrouillé. Résolvez les 4 énigmes des ingénieurs du son.",
           puzzles: [
             {
-              question: "Quel instrument à vent en cuivre possède une coulisse que l'on fait glisser ?",
-              hint: "Très présent dans les fanfares et le jazz.",
-              accepted: ["trombone", "le trombone"]
+              question: "Quel guitariste gaucher légendaire a électrisé le festival de Woodstock en 1969 avec sa reprise de l'hymne américain ? (Nom de famille)",
+              hint: "Son prénom est Jimi.",
+              accepted: ["hendrix", "jimi hendrix"]
             },
             {
-              question: "Comment appelle-t-on un groupe de quatre musiciens ?",
-              hint: "Comme un quatuor.",
-              accepted: ["quatuor", "quartet"]
+              question: "Un groupe de 5 musiciens se réunit en loge. Chacun serre la main de tous les autres exactement une fois avant de monter sur scène. Combien de poignées de main sont échangées ?",
+              hint: "Formule des paires : (5 × 4) / 2.",
+              accepted: ["10", "dix"]
             },
             {
-              question: "Quel signe musical place souvent les notes sur la deuxième ligne de la portée ?",
-              hint: "Clé de...",
-              accepted: ["sol", "cle de sol", "clé de sol"]
+              question: "Quel terme italien indique aux musiciens d'augmenter progressivement l'intensité sonore d'un passage ?",
+              hint: "L'opposé de decrescendo ou diminuendo.",
+              accepted: ["crescendo"]
+            },
+            {
+              question: "Convertissez les lettres du mot ROCK en leur rang alphabétique (A=1... Z=26) et additionnez les quatre nombres.",
+              hint: "R=18, O=15, C=3, K=11.",
+              accepted: ["47", "quarante-sept", "quarante sept"]
             }
           ]
         },
         {
           id: "musique-5",
-          title: "La Symphonie des Chiffres",
-          intro: "Dernière salle avant la scène principale. Résolvez les 3 énigmes.",
+          title: "La Symphonie Cryptographique",
+          intro: "Quatre mouvements, quatre énigmes redoutables pour débloquer la scène finale.",
           puzzles: [
             {
-              question: "Combien y a-t-il de notes principales dans une gamme diatonique (do à si) ?",
-              hint: "Sept notes.",
-              accepted: ["7", "sept"]
+              question: "Quelle symphonie de Ludwig van Beethoven (numéro uniquement) contient la célèbre « Ode à la joie » ?",
+              hint: "Sa toute dernière symphonie achevée.",
+              accepted: ["9", "9e", "9eme", "9ème", "neuf", "neuvieme", "neuvième"]
             },
             {
-              question: "Quel instrument à clavier utilise le vent dans des tuyaux, souvent présent dans les églises ?",
-              hint: "Il possède des claviers et un pédalier.",
-              accepted: ["orgue", "l'orgue"]
+              question: "Dans l'ordre officiel des dièses à la clé (Fa, Do, Sol, Ré, La, Mi, ...), quelle est la septième et dernière note ?",
+              hint: "L'ordre des bémols commence par cette même note.",
+              accepted: ["si"]
             },
             {
-              question: "Quel mot désigne le rythme régulier que l'on tape du pied ?",
-              hint: "Le tempo ou la pulsation.",
-              accepted: ["tempo", "pulsation", "rythme"]
+              question: "Un disque vinyle effectue 33 tours par minute. Combien de tours complets aura-t-il effectués à la fin d'une face de 18 minutes ?",
+              hint: "Calculez (33 × 10) + (33 × 8).",
+              accepted: ["594"]
+            },
+            {
+              question: "Quel auteur-compositeur-interprète belge a écrit « Amsterdam », « Ne me quitte pas » et « Ces gens-là » ? (Nom de famille)",
+              hint: "Son prénom est Jacques.",
+              accepted: ["brel", "jacques brel"]
             }
           ]
         }
@@ -403,111 +478,136 @@
       "Sport": [
         {
           id: "sport-1",
-          title: "Le Podium Olympique",
-          intro: "Les médailles sont enfermées dans la salle des records. Résolvez les 3 épreuves.",
+          title: "Le Coffre Olympique",
+          intro: "Les archives secrètes du CIO sont scellées. Débloquez les 4 anneaux de sécurité.",
           puzzles: [
             {
-              question: "Combien d'anneaux entrelacés forment le drapeau olympique ?",
-              hint: "Cinq anneaux.",
-              accepted: ["5", "cinq"]
+              question: "En quelle année exacte ont eu lieu les tout premiers Jeux Olympiques de l'ère moderne à Athènes ?",
+              hint: "À la toute fin du XIXe siècle (4 ans avant 1900).",
+              accepted: ["1896"]
             },
             {
-              question: "Quelle couleur de médaille récompense la première place ?",
-              hint: "Un métal précieux jaune.",
-              accepted: ["or", "medaille d'or", "médaille d'or"]
+              question: "Quel baron français est le rénovateur et fondateur des Jeux Olympiques modernes ? (Nom de famille)",
+              hint: "Pierre de...",
+              accepted: ["coubertin", "de coubertin", "pierre de coubertin"]
             },
             {
-              question: "Combien de mètres mesure approximativement un marathon olympique ?",
-              hint: "42,195 km en mètres.",
-              accepted: ["42195", "42 195"]
+              question: "Un sprinteur court le 100 mètres en exactement 10 secondes. Quelle est sa vitesse moyenne en km/h ?",
+              hint: "10 m/s multiplié par 3,6.",
+              accepted: ["36", "36 km h", "36 kmh", "36km h", "36kmh"]
+            },
+            {
+              question: "Dans une course, vous dépassez soudainement le deuxième juste avant la ligne d'arrivée. À quelle place terminez-vous (en chiffre) ?",
+              hint: "Attention au réflexe : vous prenez sa place, pas celle du premier !",
+              accepted: ["2", "2e", "2eme", "2ème", "deuxieme", "deuxième"]
             }
           ]
         },
         {
           id: "sport-2",
-          title: "Le Chronomètre du Sprint",
-          intro: "La grille de départ ne s'ouvrira qu'après 3 bonnes réponses.",
+          title: "Le Chronomètre d'Élite",
+          intro: "Quatre épreuves de précision pour déverrouiller le centre d'entraînement olympique.",
           puzzles: [
             {
-              question: "Dans quel sport utilise-t-on une raquette, une balle jaune et un filet au tennis ?",
-              hint: "C'est le nom du sport lui-même.",
-              accepted: ["tennis", "le tennis"]
+              question: "Quel est le nom du seul tournoi du Grand Chelem de tennis qui se dispute officiellement sur gazon ?",
+              hint: "Il se déroule chaque été à Londres.",
+              accepted: ["wimbledon"]
             },
             {
-              question: "Combien de joueurs composent une équipe sur le terrain au basket-ball ?",
-              hint: "Cinq joueurs.",
-              accepted: ["5", "cinq"]
+              question: "Au tennis, quel est le nombre MINIMUM absolu de points qu'un joueur doit remporter pour gagner un set sur le score de 6 jeux à 0 ?",
+              hint: "Il faut 4 points minimum pour remporter un jeu blanc, sur 6 jeux.",
+              accepted: ["24", "vingt-quatre", "vingt quatre"]
             },
             {
-              question: "Quelle nage utilise un mouvement simultané et symétrique des deux bras ?",
-              hint: "Brasse ou papillon.",
-              accepted: ["brasse", "papillon"]
+              question: "Combien d'épreuves distinctes compose exactement l'heptathlon olympique féminin ?",
+              hint: "En grec ancien, « hepta » désigne ce chiffre.",
+              accepted: ["7", "sept"]
+            },
+            {
+              question: "Déchiffrez cette discipline olympique codée en César +3 (A→D, B→E) : H V F U L P H.",
+              hint: "Reculez chaque lettre de 3 rangs : H→E, V→S, F→C...",
+              accepted: ["escrime", "l'escrime", "l escrime"]
             }
           ]
         },
         {
           id: "sport-3",
-          title: "L'Ascension du Sommet",
-          intro: "Le camp de base est isolé. Trouvez les 3 réponses pour continuer.",
+          title: "L'Ascension du Col Hors Catégorie",
+          intro: "Le ravitaillement est bloqué au sommet. Résolvez les 4 énigmes d'endurance.",
           puzzles: [
             {
-              question: "Quel équipement protège la tête à vélo ou en escalade ?",
-              hint: "On le boucle sous le menton.",
-              accepted: ["casque", "un casque", "le casque"]
+              question: "En quelle année exacte le tout premier Tour de France cycliste a-t-il été organisé ?",
+              hint: "Au tout début du XXe siècle, remporté par Maurice Garin.",
+              accepted: ["1903"]
             },
             {
-              question: "Dans quel sport célèbre le Tour de France se déroule-t-il chaque été ?",
-              hint: "Sur deux roues.",
-              accepted: ["cyclisme", "velo", "vélo"]
+              question: "Un cycliste monte un col de 12 km à 12 km/h, puis redescend les mêmes 12 km à 36 km/h. Quelle est sa vitesse moyenne sur l'aller-retour complet (en km/h) ?",
+              hint: "Piège classique ! Calculez la distance totale (24 km) divisée par le temps total (1 h + 1/3 h = 4/3 h).",
+              accepted: ["18", "18 km h", "18 kmh", "18km h", "18kmh"]
             },
             {
-              question: "Combien font 100 mètres + 200 mètres + 400 mètres en athlétisme ?",
-              hint: "Additionnez les trois distances.",
-              accepted: ["700"]
+              question: "Quel est le nom du deuxième plus haut sommet de la planète après l'Everest (8 611 m) ?",
+              hint: "Une lettre suivie d'un chiffre, dans le massif du Karakoram.",
+              accepted: ["k2", "le k2", "k 2"]
+            },
+            {
+              question: "Remettez ces 8 lettres dans l'ordre pour trouver un sport d'hiver combinant ski de fond et tir à la carabine : B L A T H I N O.",
+              hint: "Discipline reine de Martin Fourcade.",
+              accepted: ["biathlon", "le biathlon"]
             }
           ]
         },
         {
           id: "sport-4",
-          title: "Le Dojo des Ceintures",
-          intro: "Déverrouillez l'accès au tatami grâce aux 3 énigmes.",
+          title: "Le Dojo des Grands Maîtres",
+          intro: "La porte du tatami secret ne s'ouvre qu'après 4 épreuves de maîtrise mentale.",
           puzzles: [
             {
-              question: "Dans quel art martial cherche-t-on à faire chuter l'adversaire sur le dos (ippon) ?",
-              hint: "Sport olympique créé par Jigoro Kano.",
-              accepted: ["judo", "le judo"]
+              question: "En judo, quel terme japonais désigne la victoire immédiate par projection parfaite (équivalent d'un KO) ?",
+              hint: "Mot de 5 lettres commençant par I.",
+              accepted: ["ippon"]
             },
             {
-              question: "Quel accessoire compte les points à la pétanque ?",
-              hint: "La petite boule en bois.",
-              accepted: ["cochonnet", "le cochonnet", "but"]
+              question: "Au rugby à XV, combien de points rapporte au total un essai TRANSFORMÉ ?",
+              hint: "5 points pour l'essai + 2 points pour la transformation.",
+              accepted: ["7", "sept"]
             },
             {
-              question: "Combien de sets gagnants faut-il généralement pour remporter un match de volley-ball classique ?",
-              hint: "Trois sets.",
-              accepted: ["3", "trois"]
+              question: "Au basket-ball, un joueur inscrit 35 points sans aucun lancer franc (uniquement des paniers à 2 pts et à 3 pts). S'il a mis 14 paniers au total, combien de paniers à 3 points a-t-il réussis ?",
+              hint: "Si tous ses 14 paniers valaient 2 pts, il aurait 28 pts. Chaque panier à 3 pts ajoute 1 pt de plus.",
+              accepted: ["7", "sept"]
+            },
+            {
+              question: "Quelle légende de la boxe poids lourds s'appelait Cassius Clay avant de changer de nom en 1964 ?",
+              hint: "« Vole comme un papillon, pique comme une abeille ».",
+              accepted: ["mohamed ali", "muhammad ali", "ali"]
             }
           ]
         },
         {
           id: "sport-5",
-          title: "Le Relais Final",
-          intro: "Le témoin est prêt pour le dernier tour. Résolvez les 3 énigmes.",
+          title: "Le Relais des Champions",
+          intro: "Quatre derniers verrous de haut niveau avant la ligne d'arrivée.",
           puzzles: [
             {
-              question: "Quel objet se transmet de coureur en coureur lors d'un relais d'athlétisme ?",
-              hint: "Un petit cylindre.",
-              accepted: ["temoin", "témoin", "le temoin", "le témoin"]
+              question: "Quel nageur américain détient le record absolu de médailles olympiques avec 28 médailles dont 23 en or ? (Nom de famille)",
+              hint: "Surnommé « The Baltimore Bullet ».",
+              accepted: ["phelps", "michael phelps"]
             },
             {
-              question: "Dans quel sport marque-t-on un 'essai' ?",
-              hint: "Avec un ballon ovale.",
-              accepted: ["rugby", "le rugby"]
+              question: "Dans un bassin olympique de 50 mètres, combien de longueurs complètes doit nager un athlète pour disputer l'épreuve du 1 500 mètres nage libre ?",
+              hint: "Divisez 1 500 par 50.",
+              accepted: ["30", "trente"]
             },
             {
-              question: "Combien de quarts-temps compose un match de basket NBA ?",
-              hint: "Quatre quarts-temps.",
-              accepted: ["4", "quatre"]
+              question: "Additionnez les rangs alphabétiques (A=1... Z=26) des lettres du mot OR, puis multipliez le résultat par 5 (le nombre d'anneaux olympiques).",
+              hint: "O=15, R=18 → 33 × 5.",
+              accepted: ["165"]
+            },
+            {
+              question: "Quelle écurie italienne est la seule à avoir participé à TOUTES les saisons du championnat du monde de Formule 1 depuis 1950 ?",
+              hint: "La Scuderia au cheval cabré.",
+              accepted: ["ferrari", "scuderia ferrari"]
             }
           ]
         }
@@ -515,111 +615,136 @@
       "Culture générale": [
         {
           id: "culture-1",
-          title: "Les Archives du Temps",
-          intro: "Le coffre historique est scellé par 3 énigmes de culture générale.",
+          title: "Les Archives Interdites",
+          intro: "Le coffre-fort de la bibliothèque secrète exige une culture solide et un esprit logique implacable.",
           puzzles: [
             {
-              question: "Quelle est la capitale de la France ?",
-              hint: "La Ville Lumière.",
-              accepted: ["paris"]
+              question: "En quelle année exacte a eu lieu la chute du mur de Berlin ?",
+              hint: "Deux siècles exactement après la Révolution française.",
+              accepted: ["1989"]
             },
             {
-              question: "Combien de planètes composent officiellement notre Système solaire ?",
-              hint: "De Mercure à Neptune.",
-              accepted: ["8", "huit"]
+              question: "Dans le tableau périodique des éléments, quel métal liquide à température ambiante a pour symbole chimique « Hg » ?",
+              hint: "On l'utilisait autrefois dans les thermomètres (issu du grec hydrargyrum).",
+              accepted: ["mercure", "le mercure"]
             },
             {
-              question: "Quel est l'océan le plus vaste de la planète Terre ?",
-              hint: "Son nom signifie 'paisible'.",
-              accepted: ["pacifique", "l'ocean pacifique", "l'océan pacifique", "ocean pacifique", "océan pacifique"]
+              question: "Un nénuphar double de surface chaque jour sur un étang. Au bout de 48 jours, il recouvre la totalité de l'étang. Au bout de combien de jours recouvrait-il exactement la MOITIÉ de l'étang ?",
+              hint: "S'il double chaque jour, il était à moitié plein... la veille du 48e jour !",
+              accepted: ["47", "47 jours", "quarante-sept", "quarante sept"]
+            },
+            {
+              question: "Déchiffrez ce géant de la mythologie grecque codé en César +5 (A→F, B→G) : F Y Q F X.",
+              hint: "Reculez chaque lettre de 5 rangs : F→A, Y→T, Q→L...",
+              accepted: ["atlas"]
             }
           ]
         },
         {
           id: "culture-2",
-          title: "L'Énigme du Laboratoire",
-          intro: "Trois codes scientifiques protègent la salle d'expérience.",
+          title: "Le Laboratoire du Professeur",
+          intro: "Quatre protocoles scientifiques verrouillent l'issue du laboratoire. Aucune erreur tolérée.",
           puzzles: [
             {
-              question: "Quelle est la formule chimique courante de l'eau ?",
-              hint: "Deux atomes d'hydrogène et un d'oxygène.",
-              accepted: ["h2o", "h20"]
+              question: "Quelle est la planète la plus CHAUDE du Système solaire (à cause de son effet de serre extrême, bien qu'elle ne soit pas la plus proche du Soleil) ?",
+              hint: "La deuxième planète en partant du Soleil.",
+              accepted: ["venus", "vénus"]
             },
             {
-              question: "À quelle température (en °C) l'eau pure bout-elle au niveau de la mer ?",
-              hint: "Cent degrés Celsius.",
-              accepted: ["100", "100°c", "100 °c"]
+              question: "Quelle est la somme des 5 premiers nombres premiers (rappel : 1 n'est pas un nombre premier) ?",
+              hint: "Additionnez 2 + 3 + 5 + 7 + 11.",
+              accepted: ["28", "vingt-huit", "vingt huit"]
             },
             {
-              question: "Quel astre est au centre de notre Système solaire ?",
-              hint: "Notre étoile.",
-              accepted: ["soleil", "le soleil"]
+              question: "Combien de chromosomes possède exactement une cellule humaine normale (hors gamètes) ?",
+              hint: "23 paires de chromosomes.",
+              accepted: ["46", "quarante-six", "quarante six"]
+            },
+            {
+              question: "Quelle scientifique a été la première personne de l'histoire à recevoir deux prix Nobel dans deux disciplines différentes (Physique et Chimie) ? (Nom complet)",
+              hint: "Pionnière de la radioactivité.",
+              accepted: ["marie curie", "curie", "marie sklodowska curie"]
             }
           ]
         },
         {
           id: "culture-3",
-          title: "La Galerie des Chefs-d'Œuvre",
-          intro: "Débloquez l'exposition secrète en répondant aux 3 questions.",
+          title: "La Galerie des Maîtres",
+          intro: "Les portes du musée se sont refermées sur vous. Déchiffrez les 4 œuvres pour sortir.",
           puzzles: [
             {
-              question: "Quel célèbre tableau de Léonard de Vinci est exposé au musée du Louvre à Paris ?",
-              hint: "Elle affiche un sourire mystérieux.",
-              accepted: ["la joconde", "joconde", "mona lisa"]
+              question: "Quel peintre espagnol a réalisé la toile monumentale « Guernica » en 1937 ? (Nom de famille)",
+              hint: "Co-fondateur du cubisme, prénom Pablo.",
+              accepted: ["picasso", "pablo picasso"]
             },
             {
-              question: "Combien y a-t-il de continents sur la planète selon le modèle classique à 7 continents ?",
-              hint: "Sept continents.",
-              accepted: ["7", "sept"]
+              question: "Qui est l'auteur du célèbre roman dystopique « 1984 », créateur de Big Brother ?",
+              hint: "Écrivain britannique également auteur de La Ferme des animaux.",
+              accepted: ["orwell", "george orwell"]
             },
             {
-              question: "Quel métal a pour symbole chimique 'Au' ?",
-              hint: "Un métal précieux brillant.",
-              accepted: ["or", "l'or"]
+              question: "Observez cette suite logique : 1, 4, 9, 16, 25, 36, 49, ?. Quel est le nombre suivant ?",
+              hint: "Ce sont les carrés des entiers : 1², 2², 3²... jusqu'à 8².",
+              accepted: ["64", "soixante-quatre", "soixante quatre"]
+            },
+            {
+              question: "Avec l'alphabet inversé Atbash (A=Z, B=Y, C=X...), déchiffrez le nom de ce célèbre musée parisien : O L F E I V.",
+              hint: "O→L, L→O, F→U...",
+              accepted: ["louvre", "le louvre"]
             }
           ]
         },
         {
           id: "culture-4",
-          title: "Le Tour du Monde en 3 Étapes",
-          intro: "La carte du monde est verrouillée. Trouvez les 3 réponses.",
+          title: "Tour du Monde Crypté",
+          intro: "Votre passeport est bloqué à la frontière. Résolvez les 4 énigmes géographiques et logiques.",
           puzzles: [
             {
-              question: "Quel pays a la forme d'une botte sur la carte de l'Europe ?",
-              hint: "Rome en est la capitale.",
-              accepted: ["italie", "l'italie"]
+              question: "Quelle est la capitale officielle de l'Australie (attention : ce n'est ni Sydney ni Melbourne) ?",
+              hint: "Ville construite spécialement au début du XXe siècle, son nom commence par C.",
+              accepted: ["canberra"]
             },
             {
-              question: "Quelle est la langue officielle la plus parlée au Brésil ?",
-              hint: "Pas l'espagnol.",
-              accepted: ["portugais", "le portugais"]
+              question: "Quel détroit sépare l'Europe (Espagne) de l'Afrique (Maroc) et relie l'océan Atlantique à la mer Méditerranée ?",
+              hint: "Son nom commence par G.",
+              accepted: ["gibraltar", "detroit de gibraltar", "détroit de gibraltar"]
             },
             {
-              question: "Combien d'années compte un siècle ?",
-              hint: "Cent ans.",
-              accepted: ["100", "cent"]
+              question: "Sur une horloge analogique, quel est le plus petit angle (en degrés) formé entre la petite aiguille et la grande aiguille à exactement 4h00 ?",
+              hint: "Un cadran fait 360° divisés en 12 heures (soit 30° par heure).",
+              accepted: ["120", "120 degres", "120 degrés", "120°"]
+            },
+            {
+              question: "Remettez ces 8 lettres dans l'ordre pour trouver une capitale européenne : S L I O N B E N.",
+              hint: "Capitale du Portugal.",
+              accepted: ["lisbonne"]
             }
           ]
         },
         {
           id: "culture-5",
-          title: "Le Coffre des Savants",
-          intro: "Dernière épreuve intellectuelle pour ouvrir le coffre final.",
+          title: "Le Cercle des Érudits",
+          intro: "Dernier niveau de sécurité. Quatre énigmes de logique pure et de culture générale pour triompher.",
           puzzles: [
             {
-              question: "Quel est le résultat de 12 × 12 ?",
-              hint: "Une douzaine multipliée par une douzaine.",
-              accepted: ["144"]
+              question: "Dans la mythologie grecque, quel héros a vaincu le Minotaure dans le Labyrinthe de Crète grâce au fil d'Ariane ?",
+              hint: "Roi mythique d'Athènes, son nom commence par T.",
+              accepted: ["thesee", "thésée"]
             },
             {
-              question: "Quel gaz les plantes absorbent-elles principalement pour la photosynthèse ?",
-              hint: "Dioxyde de...",
-              accepted: ["co2", "dioxyde de carbone", "carbone"]
+              question: "Un cadenas à 3 chiffres suit ces indices : 6-8-2 (1 chiffre bon et bien placé), 6-1-4 (1 chiffre bon mais mal placé), 2-0-6 (2 chiffres bons mais mal placés), 7-3-8 (aucun chiffre bon). Quel est le code exact à 3 chiffres ?",
+              hint: "7, 3, 8 et 6 sont éliminés. Le 2 va en dernière position, le 0 en première...",
+              accepted: ["042"]
             },
             {
-              question: "Quel animal terrestre est réputé pour être le plus rapide sur courte distance ?",
-              hint: "Un grand félin tacheté.",
-              accepted: ["guepard", "guépard", "le guepard", "le guépard"]
+              question: "Quelle est la valeur arrondie à deux décimales (ex. X,XX) du célèbre nombre d'or (φ), utilisé en art et en architecture ?",
+              hint: "(1 + √5) / 2 ≈ 1,618...",
+              accepted: ["1 62", "1 618"]
+            },
+            {
+              question: "Je parle toutes les langues sans jamais avoir étudié. Je répète tout ce qu'on me dit mais je n'ai ni bouche ni oreilles. Qui suis-je ?",
+              hint: "On m'entend particulièrement bien en montagne ou dans une grotte.",
+              accepted: ["echo", "écho", "l echo", "l'echo", "l'écho", "un echo", "un écho"]
             }
           ]
         }
