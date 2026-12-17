@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EscapeQuest Live — Jeu d'Escape Game Multijoueur</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -28,11 +29,11 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <script>
-    const STORAGE_PREFIX = "escapequest_live_v2_session_";
-    const POINTER_KEY = "escapequest_live_v2_active_session";
-    const CHANNEL_PREFIX = "escapequest_live_v2_channel_";
-    const REMOTE_KV_BASE = "https://kvdb.io/EscapeQuestLiveV2/";
-    const PLAYER_LOCK_PARAM = "player";
+    const MASTER_STORAGE_PREFIX = "eq_live_v3_master_";
+    const TEAM_STORAGE_PREFIX = "eq_live_v3_team_";
+    const POINTER_KEY = "eq_live_v3_active_session";
+    const BROADCAST_CHANNEL_NAME = "escapequest_live_v2";
+    const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-live";
 
     const THEMES = {
       "Noël": {
@@ -651,13 +652,31 @@
       revealedHints: {},
       answerFeedback: {},
       soundEnabled: true,
-      session: null
+      session: null,
+      pendingSessionId: null,
+      syncStatus: {
+        cloud: false,
+        p2p: false,
+        local: true
+      }
     };
 
     let syncChannel = null;
-    let pollTimer = null;
     let tickTimer = null;
     let audioCtx = null;
+
+    // Couche A : Firebase Firestore
+    let fbDb = null;
+    let fbAuth = null;
+    let fbUser = null;
+    let fbModules = null;
+    let fbUnsubs = [];
+
+    // Couche B : PeerJS WebRTC P2P
+    let peerInstance = null;
+    let hostConnections = new Map();
+    let clientConnection = null;
+    let peerRetryTimer = null;
 
     function escapeHtml(value) {
       return String(value ?? "")
@@ -774,7 +793,7 @@
       for (let i = 0; i < teamCount; i++) {
         const customName = (state.customTeamNames[i] || "").trim() || `Équipe ${i + 1}`;
         teams.push({
-          id: `team-${i + 1}`,
+          id: String(i + 1),
           name: customName,
           members: [],
           connected: false,
@@ -812,256 +831,583 @@
       return code;
     }
 
-    function encodeSessionSnapshot(sessionObj) {
-      if (!sessionObj || !sessionObj.id) return "";
-      try {
-        const json = JSON.stringify(sessionObj);
-        const bytes = new TextEncoder().encode(json);
-        let bin = "";
-        for (let i = 0; i < bytes.length; i++) {
-          bin += String.fromCharCode(bytes[i]);
-        }
-        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      } catch (_) {
-        return "";
-      }
-    }
-
-    function decodeSessionSnapshot(encoded) {
-      if (!encoded || typeof encoded !== "string") return null;
-      try {
-        let b64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
-        while (b64.length % 4) b64 += "=";
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) {
-          bytes[i] = bin.charCodeAt(i);
-        }
-        const json = new TextDecoder().decode(bytes);
-        const parsed = JSON.parse(json);
-        return parsed && parsed.id ? parsed : null;
-      } catch (_) {
-        return null;
-      }
-    }
-
     function readInviteParams() {
       let sessionId = null;
       let teamId = null;
-      let sdata = null;
-      let isPlayerView = false;
 
       try {
         const sp = new URLSearchParams(window.location.search);
-        sessionId = sp.get("session");
-        teamId = sp.get("team");
-        sdata = sp.get("sdata");
-        if (sp.get("view") === PLAYER_LOCK_PARAM || sp.get("mode") === PLAYER_LOCK_PARAM || (sessionId && teamId)) {
-          isPlayerView = true;
-        }
+        sessionId = sp.get("s") || sp.get("session");
+        teamId = sp.get("t") || sp.get("team");
       } catch (_) {}
 
       try {
         const hashStr = window.location.hash ? window.location.hash.replace(/^#/, "") : "";
         if (hashStr) {
           const hp = new URLSearchParams(hashStr);
-          if (!sessionId && hp.get("session")) sessionId = hp.get("session");
-          if (!teamId && hp.get("team")) teamId = hp.get("team");
-          if (!sdata && hp.get("sdata")) sdata = hp.get("sdata");
-          if (hp.get("view") === PLAYER_LOCK_PARAM || hp.get("mode") === PLAYER_LOCK_PARAM || (sessionId && teamId)) {
-            isPlayerView = true;
-          }
+          if (!sessionId) sessionId = hp.get("s") || hp.get("session");
+          if (!teamId) teamId = hp.get("t") || hp.get("team");
         }
       } catch (_) {}
 
+      const cleanSession = sessionId ? sessionId.trim().toUpperCase() : null;
+      const cleanTeam = teamId ? teamId.trim() : null;
+
       return {
-        sessionId,
-        teamId,
-        sdata,
-        lockedPlayer: Boolean(isPlayerView || (sessionId && teamId))
+        sessionId: cleanSession,
+        teamId: cleanTeam,
+        lockedPlayer: Boolean(cleanSession && cleanTeam)
       };
     }
 
     function buildTeamInviteUrl(sessionId, teamId) {
-      const compact =
-        state.session && state.session.id === sessionId
-          ? {
-              id: state.session.id,
-              theme: state.session.theme,
-              scenario: state.session.scenario,
-              durationMinutes: state.session.durationMinutes,
-              durationSeconds: state.session.durationSeconds,
-              status: state.session.status,
-              createdAt: state.session.createdAt,
-              updatedAt: state.session.updatedAt,
-              startedAt: state.session.startedAt,
-              endedAt: state.session.endedAt,
-              teams: state.session.teams
-            }
-          : null;
-
-      const encoded = compact ? encodeSessionSnapshot(compact) : "";
-
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set("session", sessionId);
-        url.searchParams.set("team", teamId);
-        url.searchParams.set("view", PLAYER_LOCK_PARAM);
-        if (encoded && encoded.length < 14000) {
-          url.searchParams.set("sdata", encoded);
-        } else {
-          url.searchParams.delete("sdata");
-        }
-        return url.toString();
-      } catch (_) {
-        const base = `${window.location.origin}${window.location.pathname}`;
-        const extra = encoded && encoded.length < 14000 ? `&sdata=${encodeURIComponent(encoded)}` : "";
-        return `${base}?session=${encodeURIComponent(sessionId)}&team=${encodeURIComponent(teamId)}&view=${PLAYER_LOCK_PARAM}${extra}`;
-      }
+      const base = `${window.location.origin}${window.location.pathname}`;
+      return `${base}?s=${encodeURIComponent(sessionId)}&t=${encodeURIComponent(teamId)}`;
     }
 
-    function readLocalSession(sessionId) {
+    // --- Helpers de séparation stricte Master / Team ---
+    function extractMasterFromSession(sess) {
+      if (!sess) return null;
+      return {
+        id: sess.id,
+        theme: sess.theme,
+        scenario: sess.scenario,
+        durationMinutes: sess.durationMinutes,
+        durationSeconds: sess.durationSeconds,
+        status: sess.status === "lobby" ? "waiting" : sess.status,
+        startedAt: sess.startedAt || null,
+        endedAt: sess.endedAt || null,
+        updatedAt: sess.updatedAt || Date.now(),
+        teamsMeta: (sess.teams || []).map((t) => ({
+          id: String(t.id),
+          name: t.name,
+          members: Array.isArray(t.members) ? t.members : []
+        }))
+      };
+    }
+
+    function extractTeamStatePayload(team) {
+      if (!team) return null;
+      return {
+        teamId: String(team.id),
+        connected: Boolean(team.connected),
+        joinedAt: team.connectedAt || Date.now(),
+        lastSeen: Date.now(),
+        status: team.solved
+          ? "won"
+          : team.finishedReason === "timeout" || team.finishedReason === "session_ended"
+          ? "timeout"
+          : state.session?.status === "playing"
+          ? "playing"
+          : "waiting",
+        currentPuzzleIndex: Number(team.currentPuzzleIndex || 0),
+        solvedCount: Number(team.currentPuzzleIndex || 0),
+        solved: Boolean(team.solved),
+        finishedAt: team.solvedAt || null,
+        elapsedSeconds: Number(team.elapsedSeconds || 0),
+        finishedReason: team.finishedReason || null
+      };
+    }
+
+    function applyMasterData(master) {
+      if (!master || !master.id) return;
+      const prevTeams = state.session && state.session.id === master.id ? state.session.teams || [] : [];
+      const prevMap = new Map(prevTeams.map((t) => [String(t.id), t]));
+
+      const mergedTeams = (master.teamsMeta || []).map((meta) => {
+        const existing = prevMap.get(String(meta.id));
+        const localTeam = readLocalTeamState(master.id, String(meta.id));
+        const base = existing || {
+          id: String(meta.id),
+          name: meta.name,
+          members: meta.members || [],
+          connected: false,
+          connectedAt: null,
+          currentPuzzleIndex: 0,
+          solved: false,
+          solvedAt: null,
+          elapsedSeconds: 0,
+          finishedReason: null
+        };
+
+        const merged = {
+          ...base,
+          name: meta.name,
+          members: meta.members || []
+        };
+
+        if (localTeam) {
+          merged.connected = Boolean(merged.connected || localTeam.connected);
+          merged.connectedAt = merged.connectedAt || localTeam.joinedAt || null;
+          merged.currentPuzzleIndex = Math.max(Number(merged.currentPuzzleIndex || 0), Number(localTeam.currentPuzzleIndex || 0));
+          merged.solved = Boolean(merged.solved || localTeam.solved || localTeam.status === "won");
+          merged.solvedAt = merged.solvedAt || localTeam.finishedAt || null;
+          merged.finishedReason = merged.finishedReason || localTeam.finishedReason || (merged.solved ? "solved" : null);
+          if (merged.solved || merged.finishedReason) {
+            merged.elapsedSeconds = Number(localTeam.elapsedSeconds || merged.elapsedSeconds || 0);
+          }
+        }
+        return merged;
+      });
+
+      const normalizedStatus = master.status === "lobby" ? "waiting" : master.status;
+
+      state.session = {
+        id: master.id,
+        theme: master.theme,
+        scenario: master.scenario,
+        durationMinutes: master.durationMinutes || Math.round((master.durationSeconds || 600) / 60),
+        durationSeconds: master.durationSeconds || 600,
+        status: normalizedStatus,
+        createdAt: master.createdAt || Date.now(),
+        updatedAt: master.updatedAt || Date.now(),
+        startedAt: master.startedAt || null,
+        endedAt: master.endedAt || null,
+        teams: mergedTeams
+      };
+
+      if (normalizedStatus === "finished") {
+        state.session.teams.forEach((team) => {
+          if (!team.solved && !team.finishedReason) {
+            team.finishedReason = "session_ended";
+            team.elapsedSeconds = team.elapsedSeconds || state.session.durationSeconds;
+          }
+        });
+      }
+
+      writeLocalMaster(master);
+      render();
+    }
+
+    function applyTeamStateData(teamId, payload) {
+      if (!state.session || !payload) return;
+      const targetId = String(teamId || payload.teamId);
+      const team = state.session.teams.find((t) => String(t.id) === targetId);
+      if (!team) return;
+
+      const wasConnected = team.connected;
+      team.connected = Boolean(team.connected || payload.connected);
+      team.connectedAt = team.connectedAt || payload.joinedAt || Date.now();
+      team.currentPuzzleIndex = Math.max(Number(team.currentPuzzleIndex || 0), Number(payload.currentPuzzleIndex || 0));
+      team.solved = Boolean(team.solved || payload.solved || payload.status === "won");
+      team.solvedAt = team.solvedAt || payload.finishedAt || null;
+      team.finishedReason = team.finishedReason || payload.finishedReason || (team.solved ? "solved" : payload.status === "timeout" ? "timeout" : null);
+      if (team.solved || team.finishedReason) {
+        team.elapsedSeconds = Number(payload.elapsedSeconds || team.elapsedSeconds || 0);
+      } else if (payload.elapsedSeconds) {
+        team.elapsedSeconds = Math.max(Number(team.elapsedSeconds || 0), Number(payload.elapsedSeconds || 0));
+      }
+
+      writeLocalTeamState(state.session.id, targetId, payload);
+
+      if (!wasConnected && team.connected && state.mode === "creator") {
+        playTone(620, 0.1, "sine");
+        showToast(`${team.name} vient de se connecter !`, "success");
+      }
+
+      if (state.mode === "creator" && state.session.status === "playing") {
+        const allDone = state.session.teams.every((t) => t.solved || t.finishedReason);
+        if (allDone) {
+          state.session.status = "finished";
+          state.session.endedAt = Date.now();
+          publishMasterState();
+        }
+      }
+
+      render();
+    }
+
+    // --- Couche C : LocalStorage + BroadcastChannel ---
+    function readLocalMaster(sessionId) {
       if (!sessionId) return null;
       try {
-        const raw = window.localStorage.getItem(STORAGE_PREFIX + sessionId);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed && parsed.id ? parsed : null;
+        const raw = window.localStorage.getItem(MASTER_STORAGE_PREFIX + sessionId);
+        return raw ? JSON.parse(raw) : null;
       } catch (_) {
         return null;
       }
     }
 
-    function writeLocalSession(sessionObj) {
-      if (!sessionObj || !sessionObj.id) return;
+    function writeLocalMaster(master) {
+      if (!master || !master.id) return;
       try {
-        window.localStorage.setItem(STORAGE_PREFIX + sessionObj.id, JSON.stringify(sessionObj));
-        window.localStorage.setItem(POINTER_KEY, sessionObj.id);
+        window.localStorage.setItem(MASTER_STORAGE_PREFIX + master.id, JSON.stringify(master));
+        window.localStorage.setItem(POINTER_KEY, master.id);
       } catch (_) {}
     }
 
-    function mergeSessions(currentObj, incomingObj) {
-      if (!currentObj) return incomingObj;
-      if (!incomingObj) return currentObj;
-
-      const currTs = Number(currentObj.updatedAt || 0);
-      const incTs = Number(incomingObj.updatedAt || 0);
-      const base = incTs >= currTs ? { ...currentObj, ...incomingObj } : { ...incomingObj, ...currentObj };
-
-      const currTeams = Array.isArray(currentObj.teams) ? currentObj.teams : [];
-      const incTeams = Array.isArray(incomingObj.teams) ? incomingObj.teams : [];
-      const mapById = new Map();
-
-      currTeams.forEach((t) => mapById.set(t.id, { ...t }));
-      incTeams.forEach((t) => {
-        const prev = mapById.get(t.id);
-        if (!prev) {
-          mapById.set(t.id, { ...t });
-        } else {
-          mapById.set(t.id, {
-            ...prev,
-            ...t,
-            connected: Boolean(prev.connected || t.connected),
-            connectedAt: prev.connectedAt || t.connectedAt || null,
-            solved: Boolean(prev.solved || t.solved),
-            solvedAt: prev.solved ? prev.solvedAt : t.solvedAt || null,
-            currentPuzzleIndex: Math.max(Number(prev.currentPuzzleIndex || 0), Number(t.currentPuzzleIndex || 0)),
-            elapsedSeconds: t.solved || t.finishedReason ? Number(t.elapsedSeconds || prev.elapsedSeconds || 0) : Math.max(Number(prev.elapsedSeconds || 0), Number(t.elapsedSeconds || 0)),
-            finishedReason: t.finishedReason || prev.finishedReason || null
-          });
-        }
-      });
-
-      base.teams = Array.from(mapById.values());
-      if (currentObj.status === "playing" || incomingObj.status === "playing") {
-        if (base.status !== "finished") {
-          base.status = "playing";
-        }
+    function readLocalTeamState(sessionId, teamId) {
+      if (!sessionId || !teamId) return null;
+      try {
+        const raw = window.localStorage.getItem(`${TEAM_STORAGE_PREFIX}${sessionId}_${teamId}`);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
       }
-      if (currentObj.status === "finished" || incomingObj.status === "finished") {
-        base.status = "finished";
-        base.endedAt = currentObj.endedAt || incomingObj.endedAt || Date.now();
-      }
-      base.startedAt = currentObj.startedAt || incomingObj.startedAt || null;
-      base.updatedAt = Math.max(currTs, incTs, Date.now());
-      return base;
     }
 
-    function pushRemoteKv(sessionObj) {
-      if (!sessionObj || !sessionObj.id) return;
+    function writeLocalTeamState(sessionId, teamId, payload) {
+      if (!sessionId || !teamId || !payload) return;
       try {
-        fetch(`${REMOTE_KV_BASE}${encodeURIComponent(sessionObj.id)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(sessionObj)
-        }).catch(() => {});
+        window.localStorage.setItem(`${TEAM_STORAGE_PREFIX}${sessionId}_${teamId}`, JSON.stringify(payload));
       } catch (_) {}
     }
 
-    function pullRemoteKv(sessionId) {
-      if (!sessionId) return;
-      try {
-        fetch(`${REMOTE_KV_BASE}${encodeURIComponent(sessionId)}`, { cache: "no-store" })
-          .then((res) => (res.ok ? res.json() : null))
-          .then((remoteData) => {
-            if (remoteData && remoteData.id === sessionId) {
-              const merged = mergeSessions(state.session, remoteData);
-              state.session = merged;
-              writeLocalSession(merged);
-              render();
-            }
-          })
-          .catch(() => {});
-      } catch (_) {}
-    }
-
-    function broadcastSession(sessionObj) {
-      if (!sessionObj || !sessionObj.id) return;
-      sessionObj.updatedAt = Date.now();
-      writeLocalSession(sessionObj);
-      pushRemoteKv(sessionObj);
-
-      if (syncChannel) {
+    function initLocalBroadcast() {
+      if (typeof BroadcastChannel !== "undefined" && !syncChannel) {
         try {
-          syncChannel.postMessage({ type: "session-update", session: sessionObj });
-        } catch (_) {}
-      }
-    }
-
-    function attachSessionSync(sessionId) {
-      if (syncChannel) {
-        try {
-          syncChannel.close();
-        } catch (_) {}
-        syncChannel = null;
-      }
-
-      if (typeof BroadcastChannel !== "undefined" && sessionId) {
-        try {
-          syncChannel = new BroadcastChannel(CHANNEL_PREFIX + sessionId);
+          syncChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
           syncChannel.onmessage = (event) => {
-            const incoming = event?.data?.session;
-            if (incoming && incoming.id === sessionId) {
-              state.session = mergeSessions(state.session, incoming);
-              writeLocalSession(state.session);
-              render();
-            }
+            const msg = event?.data;
+            if (!msg || !msg.type) return;
+            handleIncomingSyncMessage(msg, null);
           };
         } catch (_) {}
       }
 
-      if (pollTimer) {
-        clearInterval(pollTimer);
-      }
-      pollTimer = setInterval(() => {
-        if (!sessionId) return;
-        const local = readLocalSession(sessionId);
-        if (local) {
-          state.session = mergeSessions(state.session, local);
+      window.addEventListener("storage", (event) => {
+        if (!event.key || !event.newValue) return;
+        const activeId = state.session?.id || state.pendingSessionId;
+        if (!activeId) return;
+
+        if (event.key === MASTER_STORAGE_PREFIX + activeId) {
+          try {
+            const master = JSON.parse(event.newValue);
+            if (master && master.id === activeId && state.mode === "player") {
+              applyMasterData(master);
+            }
+          } catch (_) {}
+        } else if (event.key.startsWith(`${TEAM_STORAGE_PREFIX}${activeId}_`)) {
+          try {
+            const payload = JSON.parse(event.newValue);
+            if (payload && payload.teamId) {
+              applyTeamStateData(payload.teamId, payload);
+            }
+          } catch (_) {}
         }
-        pullRemoteKv(sessionId);
-        syncTimers();
-      }, 1500);
+      });
+    }
+
+    function postLocalBroadcast(msg) {
+      if (syncChannel) {
+        try {
+          syncChannel.postMessage(msg);
+        } catch (_) {}
+      }
+    }
+
+    // --- Couche A : Firebase Firestore ---
+    async function initFirebase() {
+      if (fbDb && fbUser) return true;
+      if (typeof __firebase_config === "undefined" || !__firebase_config) return false;
+      try {
+        const config = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
+        if (!config || !config.apiKey) return false;
+
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+
+        fbModules = { ...appMod, ...authMod, ...fsMod };
+        const app = appMod.initializeApp(config);
+        fbAuth = authMod.getAuth(app);
+        fbDb = fsMod.getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          const cred = await authMod.signInWithCustomToken(fbAuth, __initial_auth_token);
+          fbUser = cred.user;
+        } else {
+          const cred = await authMod.signInAnonymously(fbAuth);
+          fbUser = cred.user;
+        }
+
+        state.syncStatus.cloud = Boolean(fbUser);
+        render();
+        return Boolean(fbUser);
+      } catch (_) {
+        state.syncStatus.cloud = false;
+        return false;
+      }
+    }
+
+    function clearFirebaseListeners() {
+      fbUnsubs.forEach((unsub) => {
+        try {
+          if (typeof unsub === "function") unsub();
+        } catch (_) {}
+      });
+      fbUnsubs = [];
+    }
+
+    async function writeMasterToFirestore(master) {
+      if (!master || !master.id) return;
+      const ready = await initFirebase();
+      if (!ready || !fbUser || !fbDb || !fbModules) return;
+      try {
+        const masterRef = fbModules.doc(fbDb, "artifacts", APP_ID, "public", "data", "eq_sessions", master.id);
+        await fbModules.setDoc(masterRef, master, { merge: true });
+      } catch (_) {}
+    }
+
+    async function writeTeamStateToFirestore(sessionId, teamId, payload) {
+      if (!sessionId || !teamId || !payload) return;
+      const ready = await initFirebase();
+      if (!ready || !fbUser || !fbDb || !fbModules) return;
+      try {
+        const teamRef = fbModules.doc(
+          fbDb,
+          "artifacts",
+          APP_ID,
+          "public",
+          "data",
+          "eq_sessions",
+          sessionId,
+          "team_states",
+          String(teamId)
+        );
+        await fbModules.setDoc(teamRef, payload, { merge: true });
+      } catch (_) {}
+    }
+
+    async function subscribeCreatorFirestore(sessionId) {
+      clearFirebaseListeners();
+      const ready = await initFirebase();
+      if (!ready || !fbUser || !fbDb || !fbModules) return;
+      try {
+        const teamsCol = fbModules.collection(
+          fbDb,
+          "artifacts",
+          APP_ID,
+          "public",
+          "data",
+          "eq_sessions",
+          sessionId,
+          "team_states"
+        );
+        const unsub = fbModules.onSnapshot(
+          teamsCol,
+          (snapshot) => {
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              if (data) {
+                applyTeamStateData(docSnap.id, data);
+              }
+            });
+          },
+          () => {}
+        );
+        fbUnsubs.push(unsub);
+      } catch (_) {}
+    }
+
+    async function subscribePlayerFirestore(sessionId) {
+      clearFirebaseListeners();
+      const ready = await initFirebase();
+      if (!ready || !fbUser || !fbDb || !fbModules) return;
+      try {
+        const masterRef = fbModules.doc(fbDb, "artifacts", APP_ID, "public", "data", "eq_sessions", sessionId);
+        const unsub = fbModules.onSnapshot(
+          masterRef,
+          (docSnap) => {
+            if (docSnap.exists()) {
+              applyMasterData(docSnap.data());
+              if (state.selectedTeamId) {
+                const t = state.session?.teams?.find((x) => String(x.id) === String(state.selectedTeamId));
+                if (t && !t.connected) {
+                  t.connected = true;
+                  t.connectedAt = Date.now();
+                  publishTeamState(t);
+                }
+              }
+            }
+          },
+          () => {}
+        );
+        fbUnsubs.push(unsub);
+      } catch (_) {}
+    }
+
+    // --- Couche B : PeerJS WebRTC P2P ---
+    function destroyPeer() {
+      if (peerRetryTimer) {
+        clearInterval(peerRetryTimer);
+        peerRetryTimer = null;
+      }
+      hostConnections.clear();
+      clientConnection = null;
+      if (peerInstance) {
+        try {
+          peerInstance.destroy();
+        } catch (_) {}
+        peerInstance = null;
+      }
+      state.syncStatus.p2p = false;
+    }
+
+    function startCreatorPeer(sessionId) {
+      destroyPeer();
+      if (typeof Peer === "undefined" || !sessionId) return;
+      try {
+        const hostId = `eq-live-${sessionId.toLowerCase()}`;
+        peerInstance = new Peer(hostId);
+
+        peerInstance.on("open", () => {
+          state.syncStatus.p2p = true;
+          render();
+        });
+
+        peerInstance.on("connection", (conn) => {
+          hostConnections.set(conn.peer, conn);
+          conn.on("open", () => {
+            if (state.session) {
+              conn.send({ type: "MASTER_STATE", sessionId: state.session.id, master: extractMasterFromSession(state.session) });
+            }
+          });
+          conn.on("data", (msg) => {
+            handleIncomingSyncMessage(msg, conn);
+          });
+          conn.on("close", () => {
+            hostConnections.delete(conn.peer);
+          });
+        });
+
+        peerInstance.on("error", () => {});
+      } catch (_) {}
+    }
+
+    function startPlayerPeer(sessionId, teamId) {
+      destroyPeer();
+      if (typeof Peer === "undefined" || !sessionId) return;
+      try {
+        const hostId = `eq-live-${sessionId.toLowerCase()}`;
+        peerInstance = new Peer();
+
+        const attemptConnect = () => {
+          if (!peerInstance || peerInstance.destroyed || peerInstance.disconnected) return;
+          if (clientConnection && clientConnection.open) return;
+          try {
+            const conn = peerInstance.connect(hostId, { reliable: true });
+            clientConnection = conn;
+
+            conn.on("open", () => {
+              state.syncStatus.p2p = true;
+              const currentTeam = state.session?.teams?.find((t) => String(t.id) === String(teamId));
+              const payload = currentTeam
+                ? extractTeamStatePayload({ ...currentTeam, connected: true })
+                : { teamId: String(teamId), connected: true, joinedAt: Date.now(), lastSeen: Date.now(), status: "waiting", currentPuzzleIndex: 0, solvedCount: 0, solved: false, elapsedSeconds: 0 };
+              conn.send({ type: "TEAM_HELLO", sessionId, teamId: String(teamId), state: payload });
+              conn.send({ type: "REQUEST_MASTER", sessionId, teamId: String(teamId) });
+              render();
+            });
+
+            conn.on("data", (msg) => {
+              handleIncomingSyncMessage(msg, conn);
+            });
+
+            conn.on("close", () => {
+              state.syncStatus.p2p = false;
+              clientConnection = null;
+            });
+          } catch (_) {}
+        };
+
+        peerInstance.on("open", () => {
+          attemptConnect();
+          peerRetryTimer = setInterval(attemptConnect, 2000);
+        });
+
+        peerInstance.on("error", () => {});
+      } catch (_) {}
+    }
+
+    function handleIncomingSyncMessage(msg, sourceConn) {
+      if (!msg || !msg.type) return;
+      const activeId = state.session?.id || state.pendingSessionId;
+      if (msg.sessionId && activeId && msg.sessionId !== activeId) return;
+
+      if (msg.type === "MASTER_STATE" && msg.master) {
+        if (state.mode === "player") {
+          applyMasterData(msg.master);
+          if (state.selectedTeamId) {
+            const t = state.session?.teams?.find((x) => String(x.id) === String(state.selectedTeamId));
+            if (t && !t.connected) {
+              t.connected = true;
+              t.connectedAt = Date.now();
+              publishTeamState(t);
+            }
+          }
+        }
+      } else if ((msg.type === "TEAM_HELLO" || msg.type === "TEAM_STATE") && msg.state) {
+        if (state.mode === "creator" && state.session) {
+          applyTeamStateData(msg.teamId, msg.state);
+          const masterMsg = {
+            type: "MASTER_STATE",
+            sessionId: state.session.id,
+            master: extractMasterFromSession(state.session)
+          };
+          if (sourceConn && sourceConn.open) {
+            try {
+              sourceConn.send(masterMsg);
+            } catch (_) {}
+          }
+          postLocalBroadcast(masterMsg);
+        }
+      } else if (msg.type === "REQUEST_MASTER") {
+        if (state.mode === "creator" && state.session) {
+          const masterMsg = {
+            type: "MASTER_STATE",
+            sessionId: state.session.id,
+            master: extractMasterFromSession(state.session)
+          };
+          if (sourceConn && sourceConn.open) {
+            try {
+              sourceConn.send(masterMsg);
+            } catch (_) {}
+          }
+          postLocalBroadcast(masterMsg);
+        }
+      }
+    }
+
+    // --- Publication unifiée (Master / Team) ---
+    function publishMasterState() {
+      if (!state.session) return;
+      state.session.updatedAt = Date.now();
+      const master = extractMasterFromSession(state.session);
+      writeLocalMaster(master);
+      writeMasterToFirestore(master);
+
+      const msg = { type: "MASTER_STATE", sessionId: master.id, master };
+      postLocalBroadcast(msg);
+      hostConnections.forEach((conn) => {
+        if (conn && conn.open) {
+          try {
+            conn.send(msg);
+          } catch (_) {}
+        }
+      });
+    }
+
+    function publishTeamState(team) {
+      if (!state.session || !team) return;
+      const payload = extractTeamStatePayload(team);
+      writeLocalTeamState(state.session.id, team.id, payload);
+      writeTeamStateToFirestore(state.session.id, team.id, payload);
+
+      const msg = {
+        type: "TEAM_STATE",
+        sessionId: state.session.id,
+        teamId: String(team.id),
+        state: payload
+      };
+      postLocalBroadcast(msg);
+      if (clientConnection && clientConnection.open) {
+        try {
+          clientConnection.send(msg);
+        } catch (_) {}
+      }
     }
 
     function createAndPrepareSession() {
@@ -1080,7 +1426,7 @@
       const now = Date.now();
 
       const teamsCopy = state.draftTeams.map((t, idx) => ({
-        id: t.id || `team-${idx + 1}`,
+        id: String(idx + 1),
         name: (t.name || "").trim() || `Équipe ${idx + 1}`,
         members: Array.isArray(t.members) ? [...t.members] : [],
         connected: false,
@@ -1098,7 +1444,7 @@
         scenario,
         durationMinutes,
         durationSeconds: durationMinutes * 60,
-        status: "lobby",
+        status: "waiting",
         createdAt: now,
         updatedAt: now,
         startedAt: null,
@@ -1107,33 +1453,47 @@
       };
 
       state.session = newSession;
+      state.pendingSessionId = sessionId;
       state.selectedTeamId = teamsCopy[0]?.id || null;
       state.revealedHints = {};
       state.answerFeedback = {};
       state.creatorStep = "share";
       state.mode = "creator";
 
-      attachSessionSync(sessionId);
-      broadcastSession(newSession);
+      publishMasterState();
+      subscribeCreatorFirestore(sessionId);
+      startCreatorPeer(sessionId);
       playTone(660, 0.14, "sine");
-      showToast(`Session ${sessionId} prête ! Partagez les liens d'équipe.`, "success");
+      showToast(`Session ${sessionId} prête ! Partagez les liens courts.`, "success");
       render();
     }
 
     function connectTeam(teamId) {
-      if (!state.session) return;
-      const target = state.session.teams.find((t) => t.id === teamId);
-      if (!target) return;
+      const targetId = String(teamId);
+      state.selectedTeamId = targetId;
+      state.mode = "player";
 
-      state.selectedTeamId = target.id;
-      if (!target.connected) {
-        target.connected = true;
-        target.connectedAt = Date.now();
+      if (state.session) {
+        const target = state.session.teams.find((t) => String(t.id) === targetId);
+        if (target) {
+          target.connected = true;
+          target.connectedAt = target.connectedAt || Date.now();
+          publishTeamState(target);
+        }
+        subscribePlayerFirestore(state.session.id);
+        startPlayerPeer(state.session.id, targetId);
+      } else if (state.pendingSessionId) {
+        subscribePlayerFirestore(state.pendingSessionId);
+        startPlayerPeer(state.pendingSessionId, targetId);
+        postLocalBroadcast({
+          type: "TEAM_HELLO",
+          sessionId: state.pendingSessionId,
+          teamId: targetId,
+          state: { teamId: targetId, connected: true, joinedAt: Date.now(), lastSeen: Date.now(), status: "waiting", currentPuzzleIndex: 0, solvedCount: 0, solved: false, elapsedSeconds: 0 }
+        });
+        postLocalBroadcast({ type: "REQUEST_MASTER", sessionId: state.pendingSessionId, teamId: targetId });
       }
 
-      state.mode = "player";
-      attachSessionSync(state.session.id);
-      broadcastSession(state.session);
       playTone(587.33, 0.12, "sine");
       render();
     }
@@ -1151,7 +1511,7 @@
         }
       });
 
-      broadcastSession(state.session);
+      publishMasterState();
       playVictoryFanfare();
       showToast("La partie est lancée ! Les chronomètres des équipes tournent.", "success");
       render();
@@ -1174,7 +1534,7 @@
       });
 
       state.creatorStep = "leaderboard";
-      broadcastSession(state.session);
+      publishMasterState();
       showToast("Session terminée ! Classement prêt.", "info");
       render();
     }
@@ -1186,7 +1546,7 @@
       const now = Date.now();
       const totalElapsed = Math.max(0, Math.floor((now - sess.startedAt) / 1000));
       const limit = Number(sess.durationSeconds) || 600;
-      let changed = false;
+      let statusChanged = false;
 
       if (totalElapsed >= limit) {
         sess.status = "finished";
@@ -1197,20 +1557,22 @@
             team.finishedReason = "timeout";
           }
         });
-        changed = true;
+        statusChanged = true;
       } else {
         sess.teams.forEach((team) => {
           if (!team.solved && !team.finishedReason) {
-            if (team.elapsedSeconds !== totalElapsed) {
-              team.elapsedSeconds = totalElapsed;
-              changed = true;
-            }
+            team.elapsedSeconds = totalElapsed;
           }
         });
       }
 
-      if (changed) {
-        broadcastSession(sess);
+      if (statusChanged) {
+        if (state.mode === "creator") {
+          publishMasterState();
+        } else if (state.selectedTeamId) {
+          const myTeam = sess.teams.find((t) => String(t.id) === String(state.selectedTeamId));
+          if (myTeam) publishTeamState(myTeam);
+        }
         render();
       } else {
         updateLiveClockDomOnly();
@@ -1240,7 +1602,7 @@
     function submitPuzzleAnswer(teamId, rawAnswer) {
       const sess = state.session;
       if (!sess || sess.status !== "playing") return;
-      const team = sess.teams.find((t) => t.id === teamId);
+      const team = sess.teams.find((t) => String(t.id) === String(teamId));
       if (!team || team.solved || team.finishedReason) return;
 
       const puzzles = sess.scenario?.puzzles || [];
@@ -1281,17 +1643,20 @@
         playVictoryFanfare();
         showToast(`Bravo ${team.name} ! Escape game résolu en ${formatDuration(finalElapsed)} !`, "success");
 
-        const allDone = sess.teams.every((t) => t.solved || t.finishedReason);
-        if (allDone) {
-          sess.status = "finished";
-          sess.endedAt = now;
+        if (state.mode === "creator") {
+          const allDone = sess.teams.every((t) => t.solved || t.finishedReason);
+          if (allDone) {
+            sess.status = "finished";
+            sess.endedAt = now;
+            publishMasterState();
+          }
         }
       } else {
         team.currentPuzzleIndex = nextIndex;
         playTone(680, 0.14, "triangle");
       }
 
-      broadcastSession(sess);
+      publishTeamState(team);
       render();
     }
 
@@ -1333,7 +1698,10 @@
 
     function resetForNewSession() {
       if (state.isLockedPlayerLink) return;
+      clearFirebaseListeners();
+      destroyPeer();
       state.session = null;
+      state.pendingSessionId = null;
       state.creatorStep = "setup";
       state.draftTeams = [];
       state.revealedHints = {};
@@ -1736,6 +2104,14 @@
         : 0;
       const remaining = Math.max(0, sess.durationSeconds - elapsed);
 
+      const syncLabel = state.syncStatus.cloud && state.syncStatus.p2p
+        ? "Sync temps réel active : Cloud + P2P"
+        : state.syncStatus.cloud
+        ? "Sync temps réel active : Cloud"
+        : state.syncStatus.p2p
+        ? "Sync temps réel active : P2P"
+        : "Sync locale active (P2P en cours...)";
+
       return `
         <div class="space-y-6 pb-12">
           <div class="glass-card rounded-3xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -1755,6 +2131,9 @@
                     : "bg-indigo-500/20 text-indigo-300 border border-indigo-400/40"
                 }">
                   ${isPlaying ? "🟢 Partie en cours" : isFinished ? "🏁 Partie terminée" : "⏳ En attente de lancement"}
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-400/25">
+                  📡 ${escapeHtml(syncLabel)}
                 </span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white">
@@ -1838,8 +2217,9 @@
                        🛑 Temps écoulé (${formatDuration(team.elapsedSeconds)})
                      </span>`
                   : team.connected
-                  ? `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
-                       🟢 Connecté · ${isPlaying ? `Énigme ${Math.min(team.currentPuzzleIndex + 1, totalPuzzles)}/${totalPuzzles}` : "En attente de l'ouverture du jeu"}
+                  ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+                       <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                       <span>Connecté · ${isPlaying ? `Énigme ${Math.min(team.currentPuzzleIndex + 1, totalPuzzles)}/${totalPuzzles}` : "En attente du lancement"}</span>
                      </span>`
                   : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30">
                        ⏳ En attente de connexion
@@ -1988,12 +2368,30 @@
     function renderPlayerView() {
       const sess = state.session;
       if (!sess) {
+        if (state.isLockedPlayerLink && state.pendingSessionId) {
+          return `
+            <div class="max-w-lg mx-auto glass-card rounded-3xl p-6 sm:p-8 text-center space-y-4 my-6">
+              <div class="w-12 h-12 mx-auto rounded-full border-4 border-emerald-500/30 border-t-emerald-400 animate-spin"></div>
+              <h2 class="text-xl font-extrabold text-white">Connexion à la session ${escapeHtml(state.pendingSessionId)} en cours...</h2>
+              <p class="text-sm text-slate-400 leading-relaxed">
+                Synchronisation automatique avec l'organisateur (Équipe #${escapeHtml(state.selectedTeamId || "?")}). Merci de patienter quelques instants.
+              </p>
+              <button
+                type="button"
+                data-action="retry-sync"
+                class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-bold text-xs transition"
+              >
+                🔄 Forcer la reconnexion
+              </button>
+            </div>
+          `;
+        }
         return `
           <div class="max-w-lg mx-auto glass-card rounded-3xl p-6 sm:p-8 text-center space-y-4 my-6">
             <div class="text-4xl">📱</div>
             <h2 class="text-xl font-extrabold text-white">Aucune session active détectée</h2>
             <p class="text-sm text-slate-400 leading-relaxed">
-              Ouvrez le lien complet de votre équipe envoyé par l'organisateur (WhatsApp, Mail ou SMS) pour rejoindre directement votre espace équipe.
+              Ouvrez le lien de votre équipe envoyé par l'organisateur (WhatsApp, Mail ou SMS) pour rejoindre directement votre espace équipe.
             </p>
             <button
               type="button"
@@ -2006,22 +2404,22 @@
         `;
       }
 
-      const team = sess.teams.find((t) => t.id === state.selectedTeamId) || sess.teams[0];
+      const team = sess.teams.find((t) => String(t.id) === String(state.selectedTeamId)) || sess.teams[0];
       const themeMeta = THEMES[sess.theme] || THEMES["Culture générale"];
       const puzzles = sess.scenario?.puzzles || [];
-      const totalPuzzles = puzzles.length;
-
+      const totalPuzzles = puzzles.length || 3;
       const now = Date.now();
-      const globalElapsed = sess.status === "playing" && sess.startedAt
+      const elapsed = sess.status === "playing" && sess.startedAt
         ? Math.min(sess.durationSeconds, Math.max(0, Math.floor((now - sess.startedAt) / 1000)))
         : 0;
-      const remaining = Math.max(0, sess.durationSeconds - globalElapsed);
+      const remaining = Math.max(0, sess.durationSeconds - elapsed);
 
       const teamPickerHtml = state.isLockedPlayerLink
         ? `
-          <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs sm:text-sm font-extrabold text-emerald-200">
-              🛡️ Équipe : <span class="text-white">${escapeHtml(team?.name || "Équipe")}</span>
+          <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-emerald-500/30">
+            <div>
+              <div class="text-xs text-slate-400">Équipe connectée</div>
+              <div class="text-sm sm:text-base font-extrabold text-white">${escapeHtml(team?.name || "Équipe")}</div>
             </div>
             <div class="text-xs text-emerald-300 font-semibold">
               ${escapeHtml((team?.members || []).join(" • "))}
@@ -2082,8 +2480,11 @@
       } else if (sess.status !== "playing") {
         bodyCardHtml = `
           <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-4">
-            <div class="text-4xl animate-pulse">⏳</div>
-            <h3 class="text-xl font-extrabold text-white">Connecté · En attente de l'ouverture du jeu</h3>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Connecté · En attente de l'ouverture du jeu par l'organisateur</span>
+            </div>
+            <h3 class="text-xl font-extrabold text-white">Préparez-vous, ${escapeHtml(team?.name || "Équipe")} !</h3>
             <p class="text-sm text-slate-400 max-w-md mx-auto">
               Votre équipe est bien connectée à la session <strong class="text-white">${escapeHtml(sess.id)}</strong>. Dès que l'organisateur lance la partie, votre première énigme et votre chronomètre apparaîtront ici automatiquement.
             </p>
@@ -2312,23 +2713,16 @@
         }
       } else if (action === "retry-sync") {
         const invite = readInviteParams();
-        const targetId = invite.sessionId || state.session?.id || window.localStorage.getItem(POINTER_KEY);
+        const targetId = invite.sessionId || state.session?.id || state.pendingSessionId || window.localStorage.getItem(POINTER_KEY);
         if (targetId) {
-          attachSessionSync(targetId);
-          const local = readLocalSession(targetId);
-          const fromUrl = invite.sdata ? decodeSessionSnapshot(invite.sdata) : null;
-          state.session = mergeSessions(mergeSessions(state.session, local), fromUrl);
-          if (state.session) {
-            writeLocalSession(state.session);
-            const tId = invite.teamId && state.session.teams.some((t) => t.id === invite.teamId)
-              ? invite.teamId
-              : state.session.teams[0]?.id;
-            if (tId) {
-              connectTeam(tId);
-              return;
-            }
+          state.pendingSessionId = targetId;
+          const localMaster = readLocalMaster(targetId);
+          if (localMaster) {
+            applyMasterData(localMaster);
           }
-          pullRemoteKv(targetId);
+          const tId = invite.teamId || state.selectedTeamId || state.session?.teams?.[0]?.id || "1";
+          connectTeam(tId);
+          return;
         }
         render();
       }
@@ -2381,11 +2775,14 @@
 
     function bootstrap() {
       bindEvents();
+      initLocalBroadcast();
 
       const invite = readInviteParams();
       if (invite.lockedPlayer) {
         state.isLockedPlayerLink = true;
         state.mode = "player";
+        state.pendingSessionId = invite.sessionId;
+        state.selectedTeamId = invite.teamId;
       }
 
       let pointerId = null;
@@ -2393,30 +2790,24 @@
         pointerId = window.localStorage.getItem(POINTER_KEY);
       } catch (_) {}
 
-      const decodedUrlSession = invite.sdata ? decodeSessionSnapshot(invite.sdata) : null;
-      const targetSessionId = invite.sessionId || decodedUrlSession?.id || (!invite.lockedPlayer ? pointerId : null);
+      const targetSessionId = invite.sessionId || (!invite.lockedPlayer ? pointerId : null);
 
       if (targetSessionId) {
-        const localSaved = readLocalSession(targetSessionId);
-        state.session = mergeSessions(localSaved, decodedUrlSession);
-        if (state.session) {
-          writeLocalSession(state.session);
+        state.pendingSessionId = targetSessionId;
+        const localMaster = readLocalMaster(targetSessionId);
+        if (localMaster) {
+          applyMasterData(localMaster);
         }
-        attachSessionSync(targetSessionId);
-        pullRemoteKv(targetSessionId);
       }
 
-      if (state.isLockedPlayerLink && state.session) {
-        const teamToJoin =
-          invite.teamId && state.session.teams.some((t) => t.id === invite.teamId)
-            ? invite.teamId
-            : state.session.teams[0]?.id;
-        if (teamToJoin) {
-          connectTeam(teamToJoin);
-        } else {
-          render();
-        }
+      if (state.isLockedPlayerLink) {
+        connectTeam(invite.teamId);
+      } else if (state.session) {
+        subscribeCreatorFirestore(state.session.id);
+        startCreatorPeer(state.session.id);
+        render();
       } else {
+        initFirebase();
         render();
       }
 
