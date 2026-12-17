@@ -44,7 +44,7 @@
     const POINTER_KEY = "eq_live_v3_active_session";
     const BROADCAST_CHANNEL_NAME = "escapequest_live_v2";
     const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-live";
-    const HINT_PENALTY_SECONDS = 60;
+    const HINT_PENALTY_SECONDS = 240;
 
     // =========================================================================
     // THÈMES (6 THÈMES · 26 SCÉNARIOS)
@@ -780,7 +780,7 @@
         {
           id: "logique-1",
           title: "Le Protocole de l'Ingénieur",
-          intro: "Chaîne de 3 énigmes (rythme conseillé : 5 min / 7 min / 8 min). Vos deux premières découvertes s'assemblent pour former le code final à 4 chiffres.",
+          intro: "Chaîne de 4 énigmes de logique pure. Vos découvertes s'enchaînent jusqu'au code final.",
           puzzles: [
             {
               question: "1. Le relevé trompeur — Sur le bureau, quatre horloges affichent : 09:15, 14:40, 18:05 et 03:50. Une note dit : « Seules les heures paires comptent, mais l'aiguille des minutes ment d'un quart d'heure en retard. » Après correction des bonnes horloges, relevez le chiffre des dizaines des minutes de chacune (dans l'ordre) pour former un nombre à 2 chiffres.",
@@ -796,6 +796,11 @@
               question: "3. L'assemblage final (code à 4 chiffres) — Les deux premiers chiffres viennent du relevé des horloges (énigme 1). Les deux derniers chiffres sont la somme des positions alphabétiques (A=1, B=2... Z=26) des lettres du mot décodé à l'énigme 2. Quel est le code final ?",
               hint: "Les deux premiers chiffres viennent des horloges (52), les deux derniers sont la somme des lettres de CODE (C=3, O=15, D=4, E=5 → 27).",
               accepted: ["5227", "52 27"]
+            },
+            {
+              question: "4. L'horloge arrêtée — Un dessin d'horloge (ou une vraie horloge sans pile) indique 11h15. Sur un cadenas en 24 heures, donnez les 4 chiffres de ce code.",
+              hint: "Tout se joue sur le format de l'heure.",
+              accepted: ["2315", "23 15", "23h15", "23:15"]
             }
           ]
         }
@@ -1688,7 +1693,7 @@
         }
         publishTeamState(team);
         playTone(340, 0.18, "sawtooth");
-        showToast("Indice débloqué : +1 minute de pénalité ajoutée à votre temps !", "warning");
+        showToast("Indice débloqué : +4 minutes de pénalité ajoutées à votre temps !", "warning");
       }
       state.revealedHints[key] = true;
       render();
@@ -2097,7 +2102,7 @@
                 }
               </h2>
               <p class="text-sm text-slate-400">
-                ${connectedCount} / ${sess.teams.length} équipe(s) connectée(s) · ${totalPuzzles} énigmes · Durée : ${sess.durationMinutes} min · Pénalité indice : +1 min
+                ${connectedCount} / ${sess.teams.length} équipe(s) connectée(s) · ${totalPuzzles} énigmes · Durée : ${sess.durationMinutes} min · Pénalité indice : +4 min
               </p>
             </div>
 
@@ -2206,7 +2211,7 @@
             <div class="text-5xl">🏆</div>
             <h2 class="text-2xl sm:text-3xl font-black text-white">Classement Final — ${escapeHtml(sess.theme)}</h2>
             <p class="text-sm text-slate-400">
-              Scénario : <strong class="text-slate-200">${escapeHtml(sess.scenario.title)}</strong> · Temps total incluant les pénalités d'indices (+1 min / indice)
+              Scénario : <strong class="text-slate-200">${escapeHtml(sess.scenario.title)}</strong> · Temps total incluant les pénalités d'indices (+4 min / indice)
             </p>
           </section>
 
@@ -2341,7 +2346,7 @@
               <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 text-sm text-slate-300 space-y-1">
                 <div>Thème : <strong class="text-white">${escapeHtml(sess.theme)}</strong></div>
                 <div>Temps imparti : <strong class="text-white">${sess.durationMinutes} minutes</strong></div>
-                <div class="text-xs text-amber-300 pt-1">⚠️ Chaque indice utilisé ajoute +1 minute de pénalité</div>
+                <div class="text-xs text-amber-300 pt-1">⚠️ Chaque indice utilisé ajoute +4 minutes de pénalité</div>
               </div>
               <p class="text-xs text-slate-400">L'écran basculera automatiquement sur la première énigme dès que l'organisateur lancera la partie.</p>
             </div>
@@ -2477,7 +2482,7 @@
               </button>
             </form>
 
-            <!-- SYSTÈME D'INDICE AVEC ALERTE DE PÉNALITÉ (+1 MIN) -->
+            <!-- SYSTÈME D'INDICE AVEC ALERTE DE PÉNALITÉ (+4 MIN) -->
             <div class="pt-3 border-t border-slate-800 space-y-3">
               <button
                 type="button"
@@ -2489,7 +2494,7 @@
                     ? isHintRevealed
                       ? "🙈 Masquer l'indice (déjà débloqué)"
                       : "💡 Réafficher l'indice (déjà débloqué)"
-                    : "💡 Afficher un indice (+1 min pénalité)"
+                    : "💡 Afficher un indice (+4 min pénalité)"
                 }
               </button>
 
@@ -2499,13 +2504,13 @@
                       <div class="flex items-start gap-2.5">
                         <span class="text-xl">⚠️</span>
                         <div class="text-xs sm:text-sm text-amber-100 leading-relaxed">
-                          <strong>Attention : pénalité de +1 minute !</strong><br/>
-                          Utiliser cet indice ajoutera automatiquement <strong>1 minute (60 secondes)</strong> à votre temps final dans le classement. Voulez-vous vraiment afficher l'indice ?
+                          <strong>Attention : pénalité de +4 minutes !</strong><br/>
+                          Utiliser cet indice ajoutera automatiquement <strong>4 minutes (240 secondes)</strong> à votre temps final dans le classement. Voulez-vous vraiment afficher l'indice ?
                         </div>
                       </div>
                       <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="confirmUnlockHint('${escapeHtml(team.id)}', ${puzzleIdx})" class="rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-xs font-black text-slate-950">
-                          Oui, afficher l'indice (+1 min)
+                          Oui, afficher l'indice (+4 min)
                         </button>
                         <button type="button" onclick="cancelHintConfirm()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-bold text-slate-200">
                           Annuler
