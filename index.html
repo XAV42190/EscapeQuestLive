@@ -1154,32 +1154,25 @@
         );
         render();
 
-        recognition.onresult = (event) => {
-          const transcript =
-            event.results && event.results[0] && event.results[0][0]
-              ? event.results[0][0].transcript
-              : "";
-          const formatted = formatSpokenLabel(transcript);
-          if (!formatted) return;
+        let finalTranscript = "";
+        let latestTranscript = "";
+        let applied = false;
 
-          if (target === "player") {
-            const input = document.getElementById("player-name-input");
-            // Permet de dicter plusieurs prénoms séparés par "et" ou des virgules
-            const normalizedPlayers = formatted.replace(/\s+et\s+/gi, ", ");
-            if (input) {
-              input.value = normalizedPlayers;
-              addPlayersFromInput();
-              showToast(`🎙️ Ajouté : ${normalizedPlayers}`, "success");
-            }
-          } else if (target.startsWith("team-")) {
-            const idx = Number(target.replace("team-", ""));
-            if (!Number.isNaN(idx)) {
-              updateTeamName(idx, formatted);
-              playTone(680, 0.1, "triangle");
-              showToast(`🎙️ Équipe #${idx + 1} renommée : « ${formatted} »`, "success");
-              render();
+        recognition.onresult = (event) => {
+          if (!event.results || !event.results.length) return;
+          let interimBuf = "";
+          let finalBuf = "";
+          for (let i = 0; i < event.results.length; i++) {
+            const res = event.results[i];
+            const txt = res && res[0] ? res[0].transcript : "";
+            if (res.isFinal) {
+              finalBuf = txt;
+            } else {
+              interimBuf = txt;
             }
           }
+          if (finalBuf) finalTranscript = finalBuf;
+          latestTranscript = finalBuf || interimBuf || latestTranscript;
         };
 
         recognition.onerror = (event) => {
@@ -1194,6 +1187,29 @@
         recognition.onend = () => {
           activeSpeechRecognition = null;
           state.voiceListeningTarget = null;
+
+          const chosen = formatSpokenLabel(finalTranscript || latestTranscript);
+          if (!applied && chosen) {
+            applied = true;
+            if (target === "player") {
+              const input = document.getElementById("player-name-input");
+              // Permet de dicter plusieurs prénoms séparés par "et" ou des virgules
+              const normalizedPlayers = chosen.replace(/\s+et\s+/gi, ", ");
+              if (input) {
+                input.value = normalizedPlayers;
+                addPlayersFromInput();
+                showToast(`🎙️ Ajouté : ${normalizedPlayers}`, "success");
+                return;
+              }
+            } else if (target.startsWith("team-")) {
+              const idx = Number(target.replace("team-", ""));
+              if (!Number.isNaN(idx)) {
+                updateTeamName(idx, chosen);
+                playTone(680, 0.1, "triangle");
+                showToast(`🎙️ Équipe #${idx + 1} renommée : « ${chosen} »`, "success");
+              }
+            }
+          }
           render();
         };
 
