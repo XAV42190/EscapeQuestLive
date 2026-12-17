@@ -1253,6 +1253,12 @@
       theme: "Noël",
       teamSize: 2,
 
+      // Noms d'équipes personnalisés saisis par le créateur (indexés par numéro d'équipe 0, 1, 2...)
+      customTeamNames: [],
+      // Équipes tirées au sort uniquement lorsque le créateur clique sur "Lancer la création des équipes aléatoirement"
+      drawnTeams: [],
+      teamsHasBeenDrawn: false,
+
       // Session active
       session: null,
 
@@ -1304,127 +1310,6 @@
     function getScenarioById(themeName, scenarioId) {
       const list = SCENARIO_BANK[themeName] || SCENARIO_BANK["Culture générale"];
       return list.find((s) => s.id === scenarioId) || list[0];
-    }
-
-    function generateRandomTeams(playersList, teamSize) {
-      const cleanPlayers = playersList.map((p) => p.trim()).filter(Boolean);
-      const shuffled = [...cleanPlayers];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-      }
-
-      const size = Math.max(1, Math.min(8, Number(teamSize) || 2));
-      const teams = [];
-      let teamIdx = 0;
-
-      for (let i = 0; i < shuffled.length; i += size) {
-        const chunk = shuffled.slice(i, i + size);
-        const name = TEAM_NAMES[teamIdx % TEAM_NAMES.length] + (teamIdx >= TEAM_NAMES.length ? ` ${teamIdx + 1}` : "");
-        const avatar = TEAM_AVATARS[teamIdx % TEAM_AVATARS.length];
-        teams.push({
-          id: "team-" + (teamIdx + 1) + "-" + Math.random().toString(36).slice(2, 6),
-          name,
-          avatar,
-          members: chunk,
-          connected: false,
-          stageIndex: 0,
-          solved: false,
-          timedOut: false,
-          finishedAt: null,
-          elapsedSeconds: null,
-          hintsUsed: 0,
-          lastActivityAt: null
-        });
-        teamIdx++;
-      }
-
-      // Si aucun joueur n'a été saisi, créer 2 équipes par défaut pour faciliter le test
-      if (teams.length === 0) {
-        teams.push(
-          {
-            id: "team-1-demo",
-            name: TEAM_NAMES[0],
-            avatar: TEAM_AVATARS[0],
-            members: ["Joueur 1"],
-            connected: false,
-            stageIndex: 0,
-            solved: false,
-            timedOut: false,
-            finishedAt: null,
-            elapsedSeconds: null,
-            hintsUsed: 0,
-            lastActivityAt: null
-          },
-          {
-            id: "team-2-demo",
-            name: TEAM_NAMES[1],
-            avatar: TEAM_AVATARS[1],
-            members: ["Joueur 2"],
-            connected: false,
-            stageIndex: 0,
-            solved: false,
-            timedOut: false,
-            finishedAt: null,
-            elapsedSeconds: null,
-            hintsUsed: 0,
-            lastActivityAt: null
-          }
-        );
-      }
-
-      return teams;
-    }
-
-    function createDraftSession() {
-      const sessionId = "ESC-" + Math.random().toString(36).substring(2, 7).toUpperCase();
-      const chosenScenario = pickRandomScenario(appState.theme);
-      const teams = generateRandomTeams(appState.players, appState.teamSize);
-
-      const newSession = {
-        id: sessionId,
-        createdAt: Date.now(),
-        theme: appState.theme,
-        scenarioId: chosenScenario.id,
-        durationMinutes: Math.max(1, Math.min(180, Number(appState.durationMinutes) || 15)),
-        teamSize: Math.max(1, Math.min(8, Number(appState.teamSize) || 2)),
-        // Statuts globaux de session : "lobby" | "playing" | "finished"
-        status: "lobby",
-        startedAt: null,
-        endedAt: null,
-        teams
-      };
-
-      appState.session = newSession;
-      appState.creatorTab = "live";
-      appState.previewTeamId = teams[0]?.id || null;
-      if (!appState.selectedTeamId && teams[0]) {
-        appState.selectedTeamId = teams[0].id;
-      }
-
-      persistSession(newSession);
-      subscribeToSession(sessionId, handleRemoteSessionUpdate);
-      playSuccessSound();
-      showToast(`Session ${sessionId} créée ! Scénario tiré : "${chosenScenario.title}"`, "success");
-      render();
-    }
-
-    function reshuffleTeamsInSession() {
-      if (!appState.session) return;
-      const teams = generateRandomTeams(appState.players, appState.teamSize);
-      appState.session = {
-        ...appState.session,
-        teamSize: appState.teamSize,
-        durationMinutes: appState.durationMinutes,
-        theme: appState.theme,
-        scenarioId: pickRandomScenario(appState.theme).id,
-        teams
-      };
-      appState.previewTeamId = teams[0]?.id || null;
-      persistSession(appState.session);
-      playSuccessSound();
-      showToast("Équipes recréées aléatoirement et scénario mis à jour !", "success");
-      render();
     }
 
     function startGameSession() {
@@ -1482,6 +1367,8 @@
 
     function resetForNewSession() {
       appState.session = null;
+      appState.drawnTeams = [];
+      appState.teamsHasBeenDrawn = false;
       appState.selectedTeamId = null;
       appState.previewTeamId = null;
       appState.answerInput = "";
@@ -1495,9 +1382,193 @@
       render();
     }
 
-    function handleRemoteSessionUpdate(remoteData) {
-      if (!remoteData || !remoteData.id) return;
-      appState.session = remoteData;
+    function generateRandomTeams(playersList, teamSize, customNamesList = []) {
+      const cleanPlayers = playersList.map((p) => p.trim()).filter(Boolean);
+      const shuffled = [...cleanPlayers];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      const size = Math.max(1, Math.min(8, Number(teamSize) || 2));
+      const teams = [];
+      let teamIdx = 0;
+
+      for (let i = 0; i < shuffled.length; i += size) {
+        const chunk = shuffled.slice(i, i + size);
+        const defaultName =
+          TEAM_NAMES[teamIdx % TEAM_NAMES.length] + (teamIdx >= TEAM_NAMES.length ? ` ${teamIdx + 1}` : "");
+        const customName = customNamesList[teamIdx] ? String(customNamesList[teamIdx]).trim() : "";
+        const name = customName || defaultName;
+        const avatar = TEAM_AVATARS[teamIdx % TEAM_AVATARS.length];
+        teams.push({
+          id: "team-" + (teamIdx + 1) + "-" + Math.random().toString(36).slice(2, 6),
+          name,
+          avatar,
+          members: chunk,
+          connected: false,
+          stageIndex: 0,
+          solved: false,
+          timedOut: false,
+          finishedAt: null,
+          elapsedSeconds: null,
+          hintsUsed: 0,
+          lastActivityAt: null
+        });
+        teamIdx++;
+      }
+
+      // Si aucun joueur n'a été saisi, créer 2 équipes par défaut pour faciliter le test
+      if (teams.length === 0) {
+        const name1 = (customNamesList[0] && String(customNamesList[0]).trim()) || TEAM_NAMES[0];
+        const name2 = (customNamesList[1] && String(customNamesList[1]).trim()) || TEAM_NAMES[1];
+        teams.push(
+          {
+            id: "team-1-demo",
+            name: name1,
+            avatar: TEAM_AVATARS[0],
+            members: ["Joueur 1"],
+            connected: false,
+            stageIndex: 0,
+            solved: false,
+            timedOut: false,
+            finishedAt: null,
+            elapsedSeconds: null,
+            hintsUsed: 0,
+            lastActivityAt: null
+          },
+          {
+            id: "team-2-demo",
+            name: name2,
+            avatar: TEAM_AVATARS[1],
+            members: ["Joueur 2"],
+            connected: false,
+            stageIndex: 0,
+            solved: false,
+            timedOut: false,
+            finishedAt: null,
+            elapsedSeconds: null,
+            hintsUsed: 0,
+            lastActivityAt: null
+          }
+        );
+      }
+
+      return teams;
+    }
+
+    function getExpectedTeamCount(playersCount, teamSize) {
+      const size = Math.max(1, Math.min(8, Number(teamSize) || 2));
+      if (!playersCount || playersCount <= 0) return 2;
+      return Math.ceil(playersCount / size);
+    }
+
+    function triggerRandomTeamCreation() {
+      const teams = generateRandomTeams(appState.players, appState.teamSize, appState.customTeamNames);
+      appState.drawnTeams = teams;
+      appState.teamsHasBeenDrawn = true;
+      appState.previewTeamId = teams[0]?.id || null;
+      if (teams[0]) {
+        appState.selectedTeamId = teams[0].id;
+      }
+      playSuccessSound();
+      showToast(`${teams.length} équipe(s) créée(s) aléatoirement !`, "success");
+      render();
+    }
+
+    function applyCustomNamesToDrawnTeams() {
+      if (!appState.drawnTeams || appState.drawnTeams.length === 0) return;
+      appState.drawnTeams = appState.drawnTeams.map((team, idx) => {
+        const defaultName =
+          TEAM_NAMES[idx % TEAM_NAMES.length] + (idx >= TEAM_NAMES.length ? ` ${idx + 1}` : "");
+        const customName = appState.customTeamNames[idx] ? String(appState.customTeamNames[idx]).trim() : "";
+        return {
+          ...team,
+          name: customName || defaultName
+        };
+      });
+      if (appState.session && appState.session.status === "lobby") {
+        appState.session = {
+          ...appState.session,
+          teams: appState.session.teams.map((t, idx) => ({
+            ...t,
+            name: appState.drawnTeams[idx]?.name || t.name
+          }))
+        };
+        persistSession(appState.session);
+      }
+    }
+
+    function createDraftSession() {
+      if (!appState.teamsHasBeenDrawn || appState.drawnTeams.length === 0) {
+        showToast("Cliquez d'abord sur « Lancer la création des équipes aléatoirement » !", "error");
+        playErrorSound();
+        return;
+      }
+
+      const sessionId = "ESC-" + Math.random().toString(36).substring(2, 7).toUpperCase();
+      const chosenScenario = pickRandomScenario(appState.theme);
+      const teams = appState.drawnTeams.map((t, idx) => {
+        const customName = appState.customTeamNames[idx] ? String(appState.customTeamNames[idx]).trim() : "";
+        return {
+          ...t,
+          name: customName || t.name,
+          connected: false,
+          stageIndex: 0,
+          solved: false,
+          timedOut: false,
+          finishedAt: null,
+          elapsedSeconds: null,
+          hintsUsed: 0,
+          lastActivityAt: null
+        };
+      });
+
+      const newSession = {
+        id: sessionId,
+        createdAt: Date.now(),
+        theme: appState.theme,
+        scenarioId: chosenScenario.id,
+        durationMinutes: Math.max(1, Math.min(180, Number(appState.durationMinutes) || 15)),
+        teamSize: Math.max(1, Math.min(8, Number(appState.teamSize) || 2)),
+        // Statuts globaux de session : "lobby" | "playing" | "finished"
+        status: "lobby",
+        startedAt: null,
+        endedAt: null,
+        teams
+      };
+
+      appState.session = newSession;
+      appState.creatorTab = "live";
+      appState.previewTeamId = teams[0]?.id || null;
+      if (!appState.selectedTeamId && teams[0]) {
+        appState.selectedTeamId = teams[0].id;
+      }
+
+      persistSession(newSession);
+      subscribeToSession(sessionId, handleRemoteSessionUpdate);
+      playSuccessSound();
+      showToast(`Session ${sessionId} créée ! Scénario tiré : "${chosenScenario.title}"`, "success");
+      render();
+    }
+
+    function reshuffleTeamsInSession() {
+      if (!appState.session) return;
+      const teams = generateRandomTeams(appState.players, appState.teamSize, appState.customTeamNames);
+      appState.drawnTeams = teams;
+      appState.teamsHasBeenDrawn = true;
+      appState.session = {
+        ...appState.session,
+        teamSize: appState.teamSize,
+        durationMinutes: appState.durationMinutes,
+        theme: appState.theme,
+        scenarioId: pickRandomScenario(appState.theme).id,
+        teams
+      };
+      appState.previewTeamId = teams[0]?.id || null;
+      persistSession(appState.session);
+      playSuccessSound();
+      showToast("Équipes recréées aléatoirement et scénario mis à jour !", "success");
       render();
     }
 
@@ -2013,31 +2084,33 @@
     }
 
     function renderCreatorSetup() {
-      const previewTeams = generateRandomTeams(appState.players, appState.teamSize);
+      const expectedTeamCount = getExpectedTeamCount(appState.players.length, appState.teamSize);
       const themeObj = THEMES[appState.theme] || THEMES["Noël"];
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <!-- Colonne gauche : Joueurs, Durée, Thème, Taille d'équipe -->
+          <!-- Colonne gauche : Joueurs inscrits, Durée, Taille d'équipe, Noms d'équipes & Thème -->
           <div class="lg:col-span-7 space-y-6">
-            <!-- Carte Joueurs -->
+            <!-- Carte Joueurs inscrits (sans affectation automatique à une équipe) -->
             <div class="glass-card rounded-3xl p-5 sm:p-6">
-              <div class="flex items-center justify-between gap-2 mb-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">👥 Joueurs participants</h2>
-                  <p class="text-xs sm:text-sm text-slate-400">Ajoutez un prénom ou plusieurs noms séparés par des virgules ou retours à la ligne.</p>
+                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">👥 Liste des joueurs inscrits</h2>
+                  <p class="text-xs sm:text-sm text-slate-400">
+                    Saisissez vos joueurs : ils restent en liste d'inscription tant que vous ne lancez pas la création aléatoire des équipes.
+                  </p>
                 </div>
                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                  ${appState.players.length} joueur(s)
+                  ${appState.players.length} joueur(s) prêt(s)
                 </span>
               </div>
 
-              <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+              <div class="flex flex-col sm:flex-row gap-2.5 mb-3">
                 <input
                   type="text"
                   id="playerNameInput"
                   value="${escapeAttr(appState.playerInput)}"
-                  placeholder="Ex: Camille, Théo, Sarah ou un prénom..."
+                  placeholder="Nom d'un joueur ou plusieurs (ex: Camille, Théo, Sarah)..."
                   class="flex-1 px-4 py-3 rounded-2xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
                 <button
@@ -2049,15 +2122,39 @@
                 </button>
               </div>
 
-              <!-- Liste des joueurs sous forme de puces -->
-              <div class="flex flex-wrap gap-2 min-h-[52px] p-3 rounded-2xl bg-slate-950/50 border border-slate-800/90">
+              <div class="flex flex-wrap items-center gap-2 mb-4">
+                <button
+                  type="button"
+                  data-action="add-sample-players"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition"
+                >
+                  ⚡ Ajouter un lot de joueurs test
+                </button>
+                ${
+                  appState.players.length > 0
+                    ? `
+                      <button
+                        type="button"
+                        data-action="clear-players"
+                        class="px-3 py-1.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/50 text-xs font-medium text-rose-300 border border-rose-500/30 transition"
+                      >
+                        🗑️ Vider la liste
+                      </button>
+                    `
+                    : ""
+                }
+              </div>
+
+              <!-- Liste des joueurs inscrits sous forme de puces -->
+              <div class="flex flex-wrap gap-2 min-h-[56px] p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/90">
                 ${
                   appState.players.length === 0
-                    ? `<span class="text-xs text-slate-500 italic">Aucun joueur ajouté pour l'instant.</span>`
+                    ? `<span class="text-xs text-slate-500 italic">Aucun joueur inscrit pour l'instant. Ajoutez des joueurs ci-dessus.</span>`
                     : appState.players
                         .map(
                           (name, idx) => `
-                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs sm:text-sm text-slate-100 font-medium animate-pop-in">
+                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/95 border border-slate-700 text-xs sm:text-sm text-slate-100 font-medium animate-pop-in">
+                              <span class="text-indigo-400 font-mono text-xs">${idx + 1}.</span>
                               <span>${escapeHtml(name)}</span>
                               <button
                                 type="button"
@@ -2074,22 +2171,6 @@
                         .join("")
                 }
               </div>
-
-              ${
-                appState.players.length > 0
-                  ? `
-                    <div class="mt-3 flex justify-end">
-                      <button
-                        type="button"
-                        data-action="clear-players"
-                        class="text-xs text-rose-300/80 hover:text-rose-300 underline"
-                      >
-                        Vider la liste des joueurs
-                      </button>
-                    </div>
-                  `
-                  : ""
-              }
             </div>
 
             <!-- Carte Réglage du temps & Nombre de personnes par équipe -->
@@ -2136,7 +2217,9 @@
               <!-- Nombre de personnes par équipe -->
               <div>
                 <label class="block font-display text-base font-bold text-white mb-1">🛡️ Joueurs par équipe</label>
-                <p class="text-xs text-slate-400 mb-3">Répartition aléatoire automatique des joueurs.</p>
+                <p class="text-xs text-slate-400 mb-3">
+                  ${appState.players.length} joueur(s) → <strong>${expectedTeamCount} équipe(s)</strong> prévues.
+                </p>
 
                 <div class="grid grid-cols-4 gap-2">
                   ${[1, 2, 3, 4, 5, 6, 7, 8]
@@ -2158,6 +2241,51 @@
                     )
                     .join("")}
                 </div>
+              </div>
+            </div>
+
+            <!-- Carte Noms personnalisés des équipes -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">🏷️ Noms personnalisés des équipes</h2>
+                  <p class="text-xs text-slate-400">
+                    Donnez un nom à chaque équipe (ex: « Les Lutins », « Team Barça »). Si un champ reste vide, un nom par défaut sera utilisé.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-action="fill-random-team-names"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-indigo-200 border border-slate-700 transition"
+                >
+                  🎲 Noms aléatoires / par défaut
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${Array.from({ length: expectedTeamCount })
+                  .map((_, idx) => {
+                    const fallback =
+                      TEAM_NAMES[idx % TEAM_NAMES.length] + (idx >= TEAM_NAMES.length ? ` ${idx + 1}` : "");
+                    const val = appState.customTeamNames[idx] ?? "";
+                    const avatar = TEAM_AVATARS[idx % TEAM_AVATARS.length];
+                    return `
+                      <div class="flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-950/70 border border-slate-800">
+                        <span class="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-lg shrink-0">${avatar}</span>
+                        <div class="flex-1 min-w-0">
+                          <label class="block text-[10px] font-mono uppercase text-slate-400 mb-0.5">Équipe #${idx + 1}</label>
+                          <input
+                            type="text"
+                            data-team-name-index="${idx}"
+                            value="${escapeAttr(val)}"
+                            placeholder="${escapeAttr(fallback)}"
+                            class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700/90 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
               </div>
             </div>
 
@@ -2207,47 +2335,80 @@
             </div>
           </div>
 
-          <!-- Colonne droite : Aperçu des équipes aléatoires & Lancement de création -->
+          <!-- Colonne droite : Tirage aléatoire explicite des équipes & Création de session -->
           <div class="lg:col-span-5">
             <div class="glass-card rounded-3xl p-5 sm:p-6 sticky top-20 space-y-5">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">🎲 Aperçu des équipes</h2>
+                  <h2 class="font-display text-lg sm:text-xl font-bold text-white">🎲 Équipes & Tirage Aléatoire</h2>
                   <p class="text-xs text-slate-400">
-                    Thème <strong class="text-white">${themeObj.emoji} ${escapeHtml(themeObj.label)}</strong> • <strong class="text-white">${appState.durationMinutes} min</strong>
+                    Thème <strong class="text-white">${themeObj.emoji} ${escapeHtml(themeObj.label)}</strong> • <strong class="text-white">${appState.durationMinutes} min</strong> • <strong class="text-white">${appState.teamSize} / équipe</strong>
                   </p>
                 </div>
-                <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-200 border border-slate-700">
-                  ${previewTeams.length} équipe(s)
+                <span class="px-3 py-1 rounded-full text-xs font-mono font-bold ${
+                  appState.teamsHasBeenDrawn
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                    : "bg-slate-800 text-slate-300 border border-slate-700"
+                }">
+                  ${appState.teamsHasBeenDrawn ? `${appState.drawnTeams.length} tirée(s)` : "Non tirées"}
                 </span>
               </div>
 
-              <div class="space-y-2.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
-                ${previewTeams
-                  .map(
-                    (team, i) => `
-                      <div class="p-3.5 rounded-2xl bg-slate-900/75 border border-slate-800 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                          <span class="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-lg shrink-0">
-                            ${team.avatar}
-                          </span>
-                          <div class="min-w-0">
-                            <div class="font-semibold text-sm text-white truncate">
-                              ${escapeHtml(team.name)} <span class="text-xs text-slate-400 font-normal">(#${i + 1})</span>
-                            </div>
-                            <div class="text-xs text-slate-300 truncate">
-                              ${team.members.map(escapeHtml).join(" • ")}
-                            </div>
-                          </div>
-                        </div>
-                        <span class="text-xs font-mono px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">
-                          ${team.members.length}p
-                        </span>
+              <!-- Bouton dédié : Lancer la création des équipes aléatoirement -->
+              <button
+                type="button"
+                data-action="draw-teams-randomly"
+                class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-display font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 transition"
+              >
+                ${
+                  appState.teamsHasBeenDrawn
+                    ? "🔀 Relancer le tirage aléatoire des équipes"
+                    : "🎲 Lancer la création des équipes aléatoirement"
+                }
+              </button>
+
+              ${
+                !appState.teamsHasBeenDrawn
+                  ? `
+                    <div class="p-5 rounded-2xl bg-slate-900/75 border border-dashed border-slate-700 text-center space-y-2">
+                      <div class="text-3xl">📋</div>
+                      <div class="text-sm font-semibold text-slate-200">
+                        ${appState.players.length} joueur(s) inscrit(s) en attente de répartition
                       </div>
-                    `
-                  )
-                  .join("")}
-              </div>
+                      <p class="text-xs text-slate-400 leading-relaxed">
+                        Aucun joueur n'est affecté automatiquement pendant la saisie. Personnalisez les noms d'équipes si souhaité, puis cliquez sur le bouton ci-dessus pour former <strong>${expectedTeamCount} équipe(s)</strong> aléatoirement.
+                      </p>
+                    </div>
+                  `
+                  : `
+                    <div class="space-y-2.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
+                      ${appState.drawnTeams
+                        .map(
+                          (team, i) => `
+                            <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3 animate-pop-in">
+                              <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-lg shrink-0">
+                                  ${team.avatar}
+                                </span>
+                                <div class="min-w-0">
+                                  <div class="font-semibold text-sm text-white truncate">
+                                    ${escapeHtml(team.name)} <span class="text-xs text-slate-400 font-normal">(#${i + 1})</span>
+                                  </div>
+                                  <div class="text-xs text-slate-300 truncate">
+                                    ${team.members.map(escapeHtml).join(" • ")}
+                                  </div>
+                                </div>
+                              </div>
+                              <span class="text-xs font-mono px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">
+                                ${team.members.length}p
+                              </span>
+                            </div>
+                          `
+                        )
+                        .join("")}
+                    </div>
+                  `
+              }
 
               <div class="pt-2 space-y-3">
                 <button
@@ -2255,7 +2416,7 @@
                   data-action="create-session"
                   class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-display font-bold text-base shadow-xl shadow-indigo-600/30 transition transform active:scale-[0.99] animate-pulse-glow"
                 >
-                  🚀 Lancer la création des équipes & session
+                  🚀 Créer & Préparer la session de jeu
                 </button>
 
                 ${
@@ -3163,23 +3324,52 @@
           showToast("Saisissez au moins un prénom de joueur.", "error");
           return;
         }
+        // Ajoute uniquement à la liste des joueurs inscrits ; réinitialise l'état de tirage précédent pour éviter toute ambiguïté
         appState.players = [...appState.players, ...parts];
         appState.playerInput = "";
+        appState.teamsHasBeenDrawn = false;
+        appState.drawnTeams = [];
         playSuccessSound();
+        render();
+      } else if (action === "add-sample-players") {
+        const sample = ["Emma", "Léo", "Manon", "Nathan", "Zoé", "Gabriel"];
+        appState.players = [...appState.players, ...sample];
+        appState.teamsHasBeenDrawn = false;
+        appState.drawnTeams = [];
+        playSuccessSound();
+        showToast("6 joueurs test ajoutés à la liste d'inscription.", "info");
         render();
       } else if (action === "remove-player") {
         const idx = Number(btn.getAttribute("data-index"));
         appState.players = appState.players.filter((_, i) => i !== idx);
+        appState.teamsHasBeenDrawn = false;
+        appState.drawnTeams = [];
         render();
       } else if (action === "clear-players") {
         appState.players = [];
+        appState.teamsHasBeenDrawn = false;
+        appState.drawnTeams = [];
         render();
       } else if (action === "set-duration") {
         appState.durationMinutes = Number(btn.getAttribute("data-minutes")) || 15;
         render();
       } else if (action === "set-team-size") {
         appState.teamSize = Number(btn.getAttribute("data-size")) || 2;
+        appState.teamsHasBeenDrawn = false;
+        appState.drawnTeams = [];
         render();
+      } else if (action === "fill-random-team-names") {
+        const count = getExpectedTeamCount(appState.players.length, appState.teamSize);
+        const pool = [...TEAM_NAMES].sort(() => Math.random() - 0.5);
+        appState.customTeamNames = Array.from({ length: count }).map(
+          (_, i) => pool[i % pool.length] + (i >= pool.length ? ` ${i + 1}` : "")
+        );
+        applyCustomNamesToDrawnTeams();
+        playSuccessSound();
+        showToast("Noms d'équipes générés automatiquement !", "success");
+        render();
+      } else if (action === "draw-teams-randomly") {
+        triggerRandomTeamCreation();
       } else if (action === "select-theme") {
         appState.theme = btn.getAttribute("data-theme");
         playTone(620, 0.08, "sine", 0);
@@ -3222,9 +3412,17 @@
         appState.playerInput = target.value;
       } else if (target.id === "playerAnswerInput" || target.id === "previewAnswerInput") {
         appState.answerInput = target.value;
+      } else if (target.hasAttribute("data-team-name-index")) {
+        const idx = Number(target.getAttribute("data-team-name-index"));
+        const nextNames = [...appState.customTeamNames];
+        nextNames[idx] = target.value;
+        appState.customTeamNames = nextNames;
+        applyCustomNamesToDrawnTeams();
       } else if (target.hasAttribute("data-setting")) {
         const key = target.getAttribute("data-setting");
         appState[key] = Number(target.value) || 1;
+        appState.teamsHasBeenDrawn = false;
+        appState.drawnTeams = [];
         render();
       } else if (target.hasAttribute("data-fb-field")) {
         const field = target.getAttribute("data-fb-field");
