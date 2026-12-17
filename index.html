@@ -96,49 +96,35 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
-    // 1. BANQUE DE SCÉNARIOS : 5 THÈMES × 5 PARTIES COMPLÈTES = 25 ESCAPE GAMES
+    // 3. SYNCHRONISATION TEMPS RÉEL (BROADCAST + CROSS-TAB + KV/REST + FIREBASE)
     // =========================================================================
-    const THEMES = {
-      "Noël": {
-        id: "Noël",
-        label: "Noël",
-        emoji: "🎄",
-        badgeClass: "from-rose-500/20 to-emerald-500/20 border-rose-400/30 text-rose-200",
-        accent: "#f43f5e",
-        tagline: "Atelier du Père Noël, cadeaux verrouillés et lutins farceurs"
-      },
-      "Foot": {
-        id: "Foot",
-        label: "Foot",
-        emoji: "⚽",
-        badgeClass: "from-emerald-500/20 to-lime-500/20 border-emerald-400/30 text-emerald-200",
-        accent: "#10b981",
-        tagline: "Vestiaires, finale historique, tactiques et trophée caché"
-      },
-      "Musique": {
-        id: "Musique",
-        label: "Musique",
-        emoji: "🎵",
-        badgeClass: "from-fuchsia-500/20 to-indigo-500/20 border-fuchsia-400/30 text-fuchsia-200",
-        accent: "#d946ef",
-        tagline: "Studio d'enregistrement, fréquences secrètes et notes maudites"
-      },
-      "Sport": {
-        id: "Sport",
-        label: "Sport",
-        emoji: "🏅",
-        badgeClass: "from-amber-500/20 to-orange-500/20 border-amber-400/30 text-amber-200",
-        accent: "#f59e0b",
-        tagline: "Défis olympiques, chronos d'orfèvre et arène verrouillée"
-      },
-      "Culture générale": {
-        id: "Culture générale",
-        label: "Culture générale",
-        emoji: "🧠",
-        badgeClass: "from-cyan-500/20 to-blue-500/20 border-cyan-400/30 text-cyan-200",
-        accent: "#06b6d4",
-        tagline: "Énigmes historiques, sciences, géographie et clés de sagesse"
-      }
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-github-live";
+    const STORAGE_CHANNEL_PREFIX = "escapequest_sync_v1_";
+    const REMOTE_KV_BASE = "https://kvdb.io/EscapeQuestLive_v1/";
+
+    let syncState = {
+      channel: null,
+      remoteSyncEnabled: true,
+      lastSyncedAt: 0,
+      lastEventSource: "local",
+      statusText: "Synchro temps réel active (Onglets + Réseau partagé)"
+    };
+
+    let firebaseState = {
+      enabled: false,
+      db: null,
+      auth: null,
+      user: null,
+      statusMessage: "Synchro multi-appareils active (Local/Réseau + Cloud optionnel)"
     };
 
     /**
@@ -1030,26 +1016,42 @@
       playTone(165, 0.2, "sawtooth", 0.12);
     }
 
-    // =========================================================================
-    // 3. SYNCHRONISATION TEMPS RÉEL (FIREBASE FIRESTORE + FALLBACK LOCAL/HASH)
-    // =========================================================================
-    const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
-    };
-
-    const APP_ID = typeof __app_id !== "undefined" ? __app_id : "escapequest-github-live";
-
-    let firebaseState = {
-      enabled: false,
-      db: null,
-      auth: null,
-      user: null,
-      statusMessage: "Mode local / lien instantané actif"
+    const THEMES = {
+      "Noël": {
+        id: "Noël",
+        label: "Noël",
+        emoji: "🎄",
+        tagline: "Traîneau, lutins, marchés d'hiver et clochettes magiques.",
+        badgeClass: "from-rose-600/30 via-emerald-600/20 to-amber-500/20 border-emerald-400/40"
+      },
+      "Foot": {
+        id: "Foot",
+        label: "Foot",
+        emoji: "⚽",
+        tagline: "Vestiaires, tactiques, penalties et trophées mythiques.",
+        badgeClass: "from-emerald-600/30 via-teal-600/20 to-lime-500/20 border-emerald-400/40"
+      },
+      "Musique": {
+        id: "Musique",
+        label: "Musique",
+        emoji: "🎵",
+        tagline: "Studios, partitions, instruments et harmonies secrètes.",
+        badgeClass: "from-fuchsia-600/30 via-purple-600/20 to-indigo-500/20 border-fuchsia-400/40"
+      },
+      "Sport": {
+        id: "Sport",
+        label: "Sport",
+        emoji: "🏅",
+        tagline: "Olympisme, athlétisme, tennis, basket, natation et cyclisme.",
+        badgeClass: "from-amber-600/30 via-orange-600/20 to-yellow-500/20 border-amber-400/40"
+      },
+      "Culture générale": {
+        id: "Culture générale",
+        label: "Culture générale",
+        emoji: "🧠",
+        tagline: "Sciences, histoire, géographie, arts et grands mystères.",
+        badgeClass: "from-indigo-600/30 via-blue-600/20 to-cyan-500/20 border-indigo-400/40"
+      }
     };
 
     function getStoredFirebaseConfig() {
@@ -1119,19 +1121,203 @@
     }
 
     let unsubscribeSession = null;
+    let pollTimerId = null;
+
+    function mergeSessionSnapshots(localSess, incomingSess) {
+      if (!incomingSess || !incomingSess.id) return localSess;
+      if (!localSess || localSess.id !== incomingSess.id) return incomingSess;
+
+      const localUpdated = Number(localSess.updatedAt || localSess.createdAt || 0);
+      const incomingUpdated = Number(incomingSess.updatedAt || incomingSess.createdAt || 0);
+
+      // Si l'organisateur a lancé la partie ou clôturé la session, priorité à l'état le plus avancé / récent
+      const statusRank = { lobby: 0, playing: 1, running: 1, finished: 2 };
+      const localRank = statusRank[localSess.status] ?? 0;
+      const incomingRank = statusRank[incomingSess.status] ?? 0;
+
+      const base =
+        incomingRank > localRank || incomingUpdated >= localUpdated
+          ? { ...localSess, ...incomingSess }
+          : { ...incomingSess, ...localSess };
+
+      // Fusionner chaque équipe afin de ne perdre ni la connexion (`connected`), ni la progression (`stageIndex`, `solved`, `timedOut`, `elapsedSeconds`)
+      const teamMap = new Map();
+      (localSess.teams || []).forEach((t) => teamMap.set(t.id, { ...t }));
+
+      (incomingSess.teams || []).forEach((incTeam) => {
+        const prevTeam = teamMap.get(incTeam.id);
+        if (!prevTeam) {
+          teamMap.set(incTeam.id, { ...incTeam });
+          return;
+        }
+        const mergedConnected = Boolean(prevTeam.connected || incTeam.connected);
+        const mergedSolved = Boolean(prevTeam.solved || incTeam.solved);
+        const mergedTimedOut = Boolean(prevTeam.timedOut || incTeam.timedOut);
+        const mergedStage = Math.max(Number(prevTeam.stageIndex || 0), Number(incTeam.stageIndex || 0));
+        const mergedElapsed =
+          incTeam.elapsedSeconds !== null && incTeam.elapsedSeconds !== undefined
+            ? incTeam.elapsedSeconds
+            : prevTeam.elapsedSeconds;
+        const mergedFinishedAt = incTeam.finishedAt || prevTeam.finishedAt || null;
+        const mergedLastAct = Math.max(Number(prevTeam.lastActivityAt || 0), Number(incTeam.lastActivityAt || 0));
+
+        teamMap.set(incTeam.id, {
+          ...prevTeam,
+          ...incTeam,
+          connected: mergedConnected,
+          solved: mergedSolved,
+          timedOut: mergedTimedOut,
+          stageIndex: mergedSolved ? Math.max(mergedStage, 3) : mergedStage,
+          elapsedSeconds: mergedElapsed,
+          finishedAt: mergedFinishedAt,
+          lastActivityAt: mergedLastAct
+        });
+      });
+
+      base.teams = Array.from(teamMap.values());
+      base.updatedAt = Math.max(localUpdated, incomingUpdated, Date.now());
+      return base;
+    }
+
+    function applyIncomingSession(remoteData, sourceLabel = "sync") {
+      if (!remoteData || !remoteData.id) return;
+      const prevStatus = appState.session?.status;
+      const prevTeams = appState.session?.teams || [];
+
+      const merged = mergeSessionSnapshots(appState.session, remoteData);
+      appState.session = merged;
+      syncState.lastSyncedAt = Date.now();
+      syncState.lastEventSource = sourceLabel;
+
+      if (appState.selectedTeamId) {
+        const exists = Array.isArray(merged.teams) && merged.teams.some((t) => t.id === appState.selectedTeamId);
+        if (!exists && merged.teams && merged.teams[0]) {
+          appState.selectedTeamId = merged.teams[0].id;
+        }
+      } else if (merged.teams && merged.teams[0]) {
+        appState.selectedTeamId = merged.teams[0].id;
+      }
+
+      // Notification visuelle et sonore quand le jeu démarre côté équipe
+      if (prevStatus === "lobby" && merged.status === "playing") {
+        appState.feedback = {
+          type: "success",
+          text: "🚀 L'organisateur a lancé la partie ! Le chronomètre est démarré !"
+        };
+        playVictorySound();
+        showToast("Le jeu vient de démarrer ! À vous de jouer !", "success");
+      } else if (appState.mode === "creator") {
+        // Notifier l'administrateur lorsqu'une nouvelle équipe se connecte en salle d'attente
+        (merged.teams || []).forEach((t) => {
+          const oldT = prevTeams.find((ot) => ot.id === t.id);
+          if (t.connected && (!oldT || !oldT.connected)) {
+            playTone(680, 0.1, "sine", 0);
+            showToast(`${t.name} est connectée et en attente de l'ouverture du jeu !`, "info");
+          }
+        });
+      }
+
+      render();
+    }
 
     function handleRemoteSessionUpdate(remoteData) {
-      if (!remoteData || !remoteData.id) return;
-      appState.session = remoteData;
-      if (appState.selectedTeamId) {
-        const exists = Array.isArray(remoteData.teams) && remoteData.teams.some((t) => t.id === appState.selectedTeamId);
-        if (!exists && remoteData.teams && remoteData.teams[0]) {
-          appState.selectedTeamId = remoteData.teams[0].id;
-        }
-      } else if (remoteData.teams && remoteData.teams[0]) {
-        appState.selectedTeamId = remoteData.teams[0].id;
+      applyIncomingSession(remoteData, "firestore");
+    }
+
+    function readSharedStorageSession(sessionId) {
+      if (!sessionId) return null;
+      try {
+        const raw = window.localStorage.getItem(STORAGE_CHANNEL_PREFIX + sessionId);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (_) {
+        return null;
       }
-      render();
+    }
+
+    function writeSharedStorageSession(sessionObj) {
+      if (!sessionObj || !sessionObj.id) return;
+      try {
+        window.localStorage.setItem(STORAGE_CHANNEL_PREFIX + sessionObj.id, JSON.stringify(sessionObj));
+      } catch (_) {}
+    }
+
+    async function pushRemoteKvSession(sessionObj) {
+      if (!syncState.remoteSyncEnabled || !sessionObj || !sessionObj.id) return;
+      try {
+        await fetch(REMOTE_KV_BASE + encodeURIComponent(sessionObj.id), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sessionObj)
+        });
+      } catch (_) {
+        // Silencieux si hors ligne ou bloqué par un pare-feu : localStorage + BroadcastChannel + Firebase restent actifs
+      }
+    }
+
+    async function pullRemoteKvSession(sessionId) {
+      if (!syncState.remoteSyncEnabled || !sessionId) return null;
+      try {
+        const resp = await fetch(REMOTE_KV_BASE + encodeURIComponent(sessionId), {
+          method: "GET",
+          cache: "no-store"
+        });
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        if (data && data.id === sessionId) {
+          return data;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function setupSyncChannels(sessionId) {
+      if (!sessionId) return;
+
+      // 1. BroadcastChannel pour synchronisation instantanée entre onglets d'un même navigateur
+      if (typeof BroadcastChannel !== "undefined") {
+        try {
+          if (syncState.channel) {
+            syncState.channel.close();
+          }
+          const ch = new BroadcastChannel(STORAGE_CHANNEL_PREFIX + sessionId);
+          ch.onmessage = (event) => {
+            if (event && event.data && event.data.type === "SESSION_SYNC" && event.data.session) {
+              applyIncomingSession(event.data.session, "broadcast");
+            }
+          };
+          syncState.channel = ch;
+        } catch (_) {}
+      }
+
+      // 2. Firestore si configuré
+      subscribeToSession(sessionId, handleRemoteSessionUpdate);
+
+      // 3. Polling léger cross-device / cross-tab toutes les 1,5 seconde
+      if (pollTimerId) {
+        clearInterval(pollTimerId);
+        pollTimerId = null;
+      }
+      pollTimerId = setInterval(async () => {
+        const currentId = appState.session?.id || sessionId;
+        if (!currentId) return;
+
+        const localSnap = readSharedStorageSession(currentId);
+        if (localSnap) {
+          const mergedLocal = mergeSessionSnapshots(appState.session, localSnap);
+          if (JSON.stringify(mergedLocal) !== JSON.stringify(appState.session)) {
+            applyIncomingSession(mergedLocal, "storage");
+          }
+        }
+
+        const remoteSnap = await pullRemoteKvSession(currentId);
+        if (remoteSnap) {
+          const mergedRemote = mergeSessionSnapshots(appState.session, remoteSnap);
+          if (JSON.stringify(mergedRemote) !== JSON.stringify(appState.session)) {
+            applyIncomingSession(mergedRemote, "kv");
+          }
+        }
+      }, 1500);
     }
 
     function subscribeToSession(sessionId, onUpdate) {
@@ -1158,18 +1344,38 @@
 
     async function persistSession(sessionObj) {
       if (!sessionObj) return;
-      // Encode léger dans l'URL hash si l'utilisateur ouvre le lien sur un autre appareil sans Firebase
+      const stampedSession = {
+        ...sessionObj,
+        updatedAt: Date.now()
+      };
+      appState.session = stampedSession;
+
+      // 1. Écriture partagée locale (synchronise aussi l'événement 'storage' entre onglets)
+      writeSharedStorageSession(stampedSession);
+
+      // 2. Diffusion immédiate via BroadcastChannel
+      if (syncState.channel) {
+        try {
+          syncState.channel.postMessage({ type: "SESSION_SYNC", session: stampedSession });
+        } catch (_) {}
+      }
+
+      // 3. Encodage dans l'URL hash si taille raisonnable
       try {
-        const compact = encodeSessionForUrl(sessionObj);
+        const compact = encodeSessionForUrl(stampedSession);
         if (compact && compact.length < 14000) {
           updateUrlHashState(compact);
         }
       } catch (_) {}
 
-      const ref = getSessionDocRef(sessionObj.id);
+      // 4. Push réseau léger cross-device
+      pushRemoteKvSession(stampedSession);
+
+      // 5. Push Firestore si activé
+      const ref = getSessionDocRef(stampedSession.id);
       if (ref) {
         try {
-          await setDoc(ref, sessionObj, { merge: false });
+          await setDoc(ref, stampedSession, { merge: false });
         } catch (err) {
           console.error("Erreur sauvegarde session:", err);
         }
@@ -1559,8 +1765,8 @@
         appState.selectedTeamId = teams[0].id;
       }
 
+      setupSyncChannels(sessionId);
       persistSession(newSession);
-      subscribeToSession(sessionId, handleRemoteSessionUpdate);
       playSuccessSound();
       showToast(`Session ${sessionId} créée ! Scénario tiré : "${chosenScenario.title}"`, "success");
       render();
@@ -1628,10 +1834,13 @@
 
     function connectTeamToSession(teamId) {
       if (!appState.session) return;
+      const alreadyConnected = Boolean(appState.session.teams.find((t) => t.id === teamId)?.connected);
       appState.selectedTeamId = teamId;
       appState.feedback = null;
       appState.showHint = false;
       appState.answerInput = "";
+
+      setupSyncChannels(appState.session.id);
 
       const updatedTeams = appState.session.teams.map((t) =>
         t.id === teamId ? { ...t, connected: true, lastActivityAt: Date.now() } : t
@@ -1641,7 +1850,9 @@
         teams: updatedTeams
       };
       persistSession(appState.session);
-      playSuccessSound();
+      if (!alreadyConnected) {
+        playSuccessSound();
+      }
       render();
     }
 
@@ -2637,35 +2848,35 @@
                 ${s.teams
                   .map((team, idx) => {
                     const remSec = getTeamRemainingSeconds(s, team);
-                    const totalStages = scenario.stages.length;
-                    const progressPct = Math.round((team.stageIndex / totalStages) * 100);
-                    const teamShareUrl = buildPlayerShareUrl(team.id);
-
-                    let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">En attente</span>`;
+                    let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">En attente de connexion</span>`;
                     if (team.solved) {
                       statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">🏆 Résolu (${formatDuration(team.elapsedSeconds)})</span>`;
                     } else if (team.timedOut) {
                       statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30">⌛ Temps écoulé</span>`;
                     } else if (s.status === "playing") {
                       statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-mono">⏱️ ${formatDuration(remSec)}</span>`;
+                    } else if (team.connected) {
+                      statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✅ Connecté · En attente de l'ouverture du jeu</span>`;
                     }
 
                     return `
-                      <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+                      <div class="p-4 rounded-2xl bg-slate-900/80 border ${
+                        team.connected && s.status === "lobby" ? "border-emerald-500/40" : "border-slate-800"
+                      } space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                           <div class="flex items-center gap-3">
                             <span class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-xl">
                               ${team.avatar}
                             </span>
                             <div>
-                              <div class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                              <div class="font-bold text-sm sm:text-base text-white flex items-center gap-2 flex-wrap">
                                 <span>${escapeHtml(team.name)}</span>
                                 <span class="text-[11px] px-2 py-0.5 rounded-full ${
                                   team.connected
-                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                                     : "bg-slate-800 text-slate-400"
                                 }">
-                                  ${team.connected ? "● Connectée" : "○ Hors ligne"}
+                                  ${team.connected ? "● Connecté · En attente de l'ouverture du jeu" : "○ En attente de connexion"}
                                 </span>
                               </div>
                               <div class="text-xs text-slate-400">
@@ -2709,7 +2920,7 @@
                               type="button"
                               data-action="copy-team-link"
                               data-team-id="${escapeAttr(team.id)}"
-                              data-url="${escapeAttr(teamShareUrl)}"
+                              data-url="${escapeAttr(buildPlayerShareUrl(team.id))}"
                               class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition"
                             >
                               🔗 Lien team #${idx + 1}
@@ -3107,10 +3318,13 @@
               <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(scenario.intro)}</p>
             </div>
 
-            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-center space-y-1">
-              <div class="text-sm font-bold text-amber-200">⏳ En attente du top départ...</div>
-              <div class="text-xs text-amber-100/80">
-                Le créateur va lancer la partie et démarrer votre chronomètre.
+            <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-center space-y-1.5">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">
+                <span>●</span>
+                <span>Connecté — En attente du lancement par l'organisateur</span>
+              </div>
+              <div class="text-xs text-emerald-100/85">
+                Dès que l'organisateur lance la partie, votre écran basculera automatiquement sur l'énigme et le chronomètre démarrera.
               </div>
             </div>
           </div>
@@ -3469,14 +3683,16 @@
     async function bootstrap() {
       await initFirebaseIfConfigured();
 
-      // Lecture éventuelle des paramètres d'URL (#mode=player&session=...&teamId=...)
+      // Lecture éventuelle des paramètres d'URL (#mode=player&session=...&teamId=... ou ?mode=player&sessionId=...&team=...)
       const hashStr = (window.location.hash || "").replace(/^#/, "");
-      if (hashStr) {
-        const params = new URLSearchParams(hashStr);
+      const searchStr = (window.location.search || "").replace(/^\?/, "");
+      const params = new URLSearchParams(hashStr || searchStr);
+
+      if (hashStr || searchStr) {
         const modeParam = params.get("mode");
         const encodedSession = params.get("session");
-        const teamIdParam = params.get("teamId");
-        const sessionIdParam = params.get("sessionId");
+        const teamIdParam = params.get("teamId") || params.get("team");
+        const sessionIdParam = params.get("sessionId") || params.get("session_id");
 
         if (encodedSession) {
           const decoded = decodeSessionFromUrl(encodedSession);
@@ -3490,31 +3706,64 @@
           }
         }
 
-        if (sessionIdParam && firebaseState.enabled) {
-          const ref = getSessionDocRef(sessionIdParam);
-          if (ref) {
-            try {
-              const snap = await getDoc(ref);
-              if (snap.exists()) {
-                appState.session = snap.data();
-              }
-            } catch (_) {}
+        const targetSessionId = sessionIdParam || appState.session?.id;
+        if (targetSessionId) {
+          const localSaved = readSharedStorageSession(targetSessionId);
+          if (localSaved) {
+            appState.session = mergeSessionSnapshots(appState.session, localSaved);
           }
-          subscribeToSession(sessionIdParam, handleRemoteSessionUpdate);
+
+          if (firebaseState.enabled) {
+            const ref = getSessionDocRef(targetSessionId);
+            if (ref) {
+              try {
+                const snap = await getDoc(ref);
+                if (snap.exists()) {
+                  appState.session = mergeSessionSnapshots(appState.session, snap.data());
+                }
+              } catch (_) {}
+            }
+          }
+
+          const remoteKv = await pullRemoteKvSession(targetSessionId);
+          if (remoteKv) {
+            appState.session = mergeSessionSnapshots(appState.session, remoteKv);
+          }
+
+          setupSyncChannels(targetSessionId);
         }
 
-        if (modeParam === "player") {
+        if (modeParam === "player" && appState.session) {
           appState.mode = "player";
-          if (appState.session && appState.selectedTeamId) {
+          const targetTeamId =
+            teamIdParam ||
+            appState.selectedTeamId ||
+            (appState.session.teams && appState.session.teams[0]?.id);
+
+          if (targetTeamId) {
+            appState.selectedTeamId = targetTeamId;
             appState.session = {
               ...appState.session,
+              updatedAt: Date.now(),
               teams: appState.session.teams.map((t) =>
-                t.id === appState.selectedTeamId ? { ...t, connected: true } : t
+                t.id === targetTeamId ? { ...t, connected: true, lastActivityAt: Date.now() } : t
               )
             };
+            persistSession(appState.session);
           }
         }
       }
+
+      // Écoute des changements localStorage inter-onglets
+      window.addEventListener("storage", (ev) => {
+        if (!ev.key || !ev.key.startsWith(STORAGE_CHANNEL_PREFIX) || !ev.newValue) return;
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          if (parsed && parsed.id) {
+            applyIncomingSession(parsed, "storage-event");
+          }
+        } catch (_) {}
+      });
 
       render();
 
